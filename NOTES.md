@@ -32,13 +32,15 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 
 - Take it with `badge_claim` (tanmatsu MCP), `sd_folders` `/sd/blood` and `/sd/apps/com.annejan.blood`. Other sessions share it.
 - Install over badgelink only. Never flash over serial.
-- Log: `/sd/blood/blood-log.txt`; the run before it: `blood-log-old.txt`.
+- Log: `/sd/blood/blood-log.txt`; the run before it: `blood-log.old.txt`.
 
 ## 4. Builds
 
 1. 2026-12-24, not on the badge yet: the first build that links. 1666K, so 27 pages of AppFS, with 17 free. Install on the SD card (`make install-sd`): the launcher then makes the room itself.
 
 `tools/host/demotest.sh` compares every picture of the demos between upstream and the patched files. Its steps were run by hand on 2026-12-24 (11,708 of 12,000 the same, the others differ in a few far voxel pixels); the script as a whole was not run yet.
+
+After the review's fixes, also on a PC (2026-12-24): the same pictures in the demos as before the fixes; the delirium view forced on, with AddressSanitizer in the renderer, overran `lookups` before the fix and not after it, at 400x240 and 320x200; save, load, save, load and 600 more ticks at four places in the demos, without a memory error. A saved game is 300 to 490 KB.
 
 ## Lessons for the skill
 
@@ -49,3 +51,6 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 - libstdc++'s `new (std::nothrow)` calls the throwing `new`, which aborts under ESP-IDF without exceptions. Source: critic report, new_opnt.o disassembled. Badge: no. Belongs: storage-memory.md.
 - Nuked OPL3 cannot run in real time next to a game: 335 million instructions a second against 27 to 41 for DOSBox's. Source: rv32 simulation of NBlood's opl3.cpp. Badge: no. Belongs: audio.md.
 - The ESP32-P4's ROM has miniz functions, and the linker takes them before the ones in an engine: rename the engine's in a prefix header. Source: ESP-IDF v6.0.2 `esp32p4.rom.ld`. Badge: no. Belongs: scaffold/toolchain.md.
+- A Build engine port below 400 lines needs larger `lookups` and mirror tables: off-screen views of 320x320 (Blood's delirium, Duke's tilt) set `ydim` to 320 without a new allocation. Source: AddressSanitizer on a PC, `components/nblood/patches.cmake`. Badge: no. Belongs: symptoms/4-crash-in-play.md or choosing.md.
+- FatFs keeps a read error in the open file: retry in `--wrap=sdmmc_read_sectors`, below FatFs. Source: ESP-IDF `ff.c` ABORT, `port/bl_files.c`. Badge: no. Belongs: storage-memory.md.
+- `pax_buf_init()` with no memory calls `free()` on the caller's `pax_buf_t`: give it your own pixels. Source: pax_gfx.c:121-125 (2.2.2). Badge: no. Belongs: tanmatsu conventions, display.
