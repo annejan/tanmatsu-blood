@@ -51,6 +51,7 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 10. Same build, Cryptic Passage through the menu: its title art, episode and difficulty menus, CP01 with CD track 6; 2.3 s to load the level; 52 to 60 fps.
 11. Same build at 800x480, demo 1: 12 to 24 fps. The picture is sharp, 9.8 ms of a frame is the conversion.
 12. Same build at 320x200, demo 1: 43 to 60 fps.
+13. The release build of 0.1.0's code from GitHub Actions (run 51632894673, commit of `main` before the tag; 1,554,336 bytes, 24 pages): starts, and draws 308 pictures in 5.2 s in the first demo (`numframes`, read over JTAG). Installed in AppFS and as the card copy, for the human's test. The panic path of the release build was not tried.
 
 Files of these runs: `build/runs/` (not in git).
 
