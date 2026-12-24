@@ -8,11 +8,12 @@ that the build applies to copies.
 
 Blood and the add-on Cryptic Passage run at 37 to 60 frames a second at
 400x240, scaled to the whole screen. The slowest place so far is the graveyard
-of the first level; most of the rest is above 50. Music (MIDI or the tracks of the CD), sound, saved games and
-the demos work.
+of the first level; most of the rest is above 50. It has music (MIDI or the
+tracks of the CD), sound, saved games and the demos.
 
-Tested on the badge with scripted runs: the four demos, a new game in both
-games, saving and loading, and the way back to the launcher. Not tested: a USB
+So far it is tested on the badge with scripted runs only: the four demos, a new
+game in both games, saving and loading, and the way back to the launcher. The
+first play by hand is still to come. Not tested: a USB
 mouse, keyboard or gamepad, the films, and most of the levels. Network play is
 not in this port.
 
