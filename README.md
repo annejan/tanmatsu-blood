@@ -23,7 +23,7 @@ Blood" from Steam or GOG. In the Steam release they are in
 | `CRYPTIC.INI`, `CP*.MAP`, `CPART07.AR_`, `CPART15.AR_` | Cryptic Passage |
 | `BLOOD000.DEM` to `BLOOD003.DEM` | The demos behind the menu |
 | `LOGO.SMK`, `GTI.SMK`, `CRYPTIC.SMK`, `CRYPTIC.WAV`, the folder `movie` | The films |
-| `blood02.ogg` to `blood09.ogg` | The music of the CD: not used yet. The MIDI music needs no files |
+| `blood02.ogg` to `blood09.ogg` | The music of the CD. Turn it on in Options, Sound, Redbook audio. The MIDI music needs no files |
 
 With the card in a card reader, `tools/copy-data.sh` copies them:
 
@@ -77,6 +77,8 @@ its serial port.
 - `components/nblood/NBlood`: the engine and the game, unchanged.
 - `components/nblood/patches.cmake`: the changes, made to copies in the build
   folder.
+- `components/nblood/stb`: stb_vorbis, the decoder for the CD music, unchanged
+  (MIT or public domain).
 - `components/nblood/port`: video, input, sound, files, memory and the game
   task.
 - `port-kit`: [tanmatsu-port-kit](https://github.com/annejan/tanmatsu-port-kit),
