@@ -9,6 +9,7 @@
 // turns it into an RGB565 picture through the palette and offers that to
 // tpk_display, whose task scales and rotates it onto the panel (PPA).
 
+#include <atomic>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -369,6 +370,70 @@ static IRAM_ATTR __attribute__((noinline, optimize("O3"))) void convert(uint16_t
     }
 }
 
+// Both cores make the picture, a few rows at a time: each takes the next
+// strip that is left. A core that is busy with the sound does fewer.
+#define STRIP_ROWS 8
+
+static struct
+{
+    uint16_t*         out;
+    uint8_t const*    in;
+    int               width, rows;
+    std::atomic<int>  left{0};  // strips to take; 0 and below: none
+    std::atomic<int>  done{0};
+} job;
+static TaskHandle_t convert_helper;
+
+static IRAM_ATTR void convert_strips(void)
+{
+    for (;;)
+    {
+        // Read the job only with a strip in hand: while one is out, the job
+        // cannot change. A helper that comes late finds none.
+        int const i = job.left.fetch_sub(1, std::memory_order_acq_rel) - 1;
+        if (i < 0)
+            return;
+        int const from = i * STRIP_ROWS;
+        int const rows = job.rows - from < STRIP_ROWS ? job.rows - from : STRIP_ROWS;
+        convert(job.out + from * job.width, job.in + from * job.width, rows * job.width);
+        job.done.fetch_add(1, std::memory_order_release);
+    }
+}
+
+static void convert_task(void*)
+{
+    for (;;)
+    {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        convert_strips();
+    }
+}
+
+static void convert_picture(uint16_t* out, uint8_t const* in, int width, int rows)
+{
+    // Above the sound's task (10): else the game would wait for a strip that
+    // the mixer interrupted. This one takes at most 1.5 ms.
+    static bool tried;
+    if (!tried)
+    {
+        tried = true;
+        if (xTaskCreatePinnedToCore(convert_task, "bl-convert", 2048, nullptr, 11, &convert_helper, 1) != pdPASS)
+            convert_helper = nullptr;
+    }
+    job.out   = out;
+    job.in    = in;
+    job.width = width;
+    job.rows  = rows;
+    int const strips = (rows + STRIP_ROWS - 1) / STRIP_ROWS;
+    job.done.store(0, std::memory_order_relaxed);
+    job.left.store(strips, std::memory_order_release);
+    if (convert_helper != nullptr)
+        xTaskNotifyGive(convert_helper);
+    convert_strips();
+    while (job.done.load(std::memory_order_acquire) < strips)
+        ;
+}
+
 // A 3x5 digit font for the frame rate, one bit for each pixel, top row first.
 static uint16_t const digit_font[10] = {
     075557, 022222, 071747, 071717, 055711, 074717, 074757, 071111, 075757, 075717,
@@ -410,7 +475,7 @@ static void present(void)
             tpk_display_present_wait_ms(100);
     }
     int64_t const t1 = esp_timer_get_time();
-    convert(picture, frame, xres * yres);
+    convert_picture(picture, frame, xres, yres);
     if (show_fps)
         draw_fps(picture, xres);
     int64_t const t2 = esp_timer_get_time();
