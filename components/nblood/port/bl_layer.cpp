@@ -922,7 +922,7 @@ static void hand_out_events(bool after_read)
 int32_t handleevents(void)
 {
     static bool    unread;  // the last call came without a read before it
-    static int64_t last_nap;
+    static int64_t last_nap, seen_picture;
     bool const     after_read = inputchecked != 0;
     bool const     waiting    = !after_read && unread;
     int32_t        rv         = 0;
@@ -984,7 +984,10 @@ int32_t handleevents(void)
 
     // A loop that only waits for the clock: let the other tasks of this core
     // run. Also ten times a second in play, for the idle task.
-    if (waiting || now - last_nap > 100000)
+    // A demo draws without a read: that is no waiting.
+    bool const drawn = last_present != seen_picture;
+    seen_picture     = last_present;
+    if ((waiting && !drawn) || now - last_nap > 100000)
     {
         last_nap = now;
         vTaskDelay(1);

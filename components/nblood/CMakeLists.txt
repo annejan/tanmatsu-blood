@@ -59,6 +59,8 @@ set(port_srcs
     port/bl_autorun.cpp
     port/bl_files.c
     port/bl_game.cpp
+    port/bl_hot.c
+    port/bl_hot_image.c
     port/bl_input.c
     port/bl_layer.cpp
     port/bl_log.cpp
@@ -141,7 +143,7 @@ idf_component_register(
     SRCS ${nb_srcs} ${port_srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS ${nb_incs}
-    PRIV_REQUIRES badge-bsp esp_timer esp_pm fatfs sdmmc
+    PRIV_REQUIRES badge-bsp esp_mm esp_timer esp_pm fatfs sdmmc
                   tpk_display tpk_audio tpk_sdlog tpk_crashlog tpk_badge_hid tpk_profiler dbopl
     LDFRAGMENTS linker.lf
 )
@@ -180,6 +182,31 @@ foreach(sym open close read lseek fopen opendir stat access unlink rename mkdir 
             sdmmc_read_sectors sdmmc_write_sectors)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${sym}")
 endforeach()
+
+# The busiest functions run from PSRAM: hot/functions.txt as input sections of
+# hot/hot.ld.in. The project's CMakeLists.txt adds the script to the app's
+# link, ahead of ESP-IDF's own, and runs hot/fill_image.py after it.
+set(BL_HOT_KB 288)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE BL_HOT_KB=${BL_HOT_KB})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/hot/functions.txt)
+file(STRINGS hot/functions.txt hot_lines REGEX "^[a-z]")
+set(BL_HOT_INPUT "")
+foreach(line ${hot_lines})
+    string(REGEX REPLACE "^.* " "" name "${line}")
+    string(REGEX REPLACE " .*$" "" from "${line}")
+    if(from STREQUAL "maths")
+        set(from "*libc.a:libm_*")
+    else()
+        set(from "*lib${from}.a:*")
+    endif()
+    # With the compiler's copies of it (.isra.0, .constprop.0, .part.0)
+    string(APPEND BL_HOT_INPUT
+        "        ${from}(.text.${name} .text.${name}.isra.* .text.${name}.constprop.* .text.${name}.part.* .rodata.${name})\n")
+endforeach()
+configure_file(hot/hot.ld.in ${CMAKE_CURRENT_BINARY_DIR}/hot.ld @ONLY)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,-u,bl_hot_load" "-Wl,-u,bl_hot_image")
+set_property(GLOBAL PROPERTY BL_HOT_SCRIPT ${CMAKE_CURRENT_BINARY_DIR}/hot.ld)
+set_property(GLOBAL PROPERTY BL_HOT_FILL ${CMAKE_CURRENT_LIST_DIR}/hot/fill_image.py)
 
 if(BLOOD_RELEASE)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE BLOOD_RELEASE=1)
