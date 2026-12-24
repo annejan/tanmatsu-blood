@@ -36,7 +36,7 @@ extern "C" void* bl_realloc(void* p, size_t bytes)
 
 extern "C" void bl_free(void* p) { heap_caps_free(p); }
 
-#define FAST_BYTES    8192          // the largest table that goes to internal RAM
+#define FAST_BYTES    10240         // the largest table that goes to internal RAM
 #define FAST_RESERVE (96 * 1024)    // to leave for the system
 
 extern "C" void* bl_fast_realloc(void* p, size_t bytes)

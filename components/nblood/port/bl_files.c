@@ -29,6 +29,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "sdmmc_cmd.h"
 #include "tpk_crashlog.h"
 
 int     __real_open(const char* path, int flags, ...);
@@ -433,4 +434,44 @@ int __wrap_mkdir(const char* path, mode_t mode)
     const int res = __real_mkdir(resolve(path, where, sizeof(where)), mode);
     forget_names();
     return res;
+}
+
+// FatFs keeps an error in the file: after one failed read, a file that stays
+// open cannot be read any more. So try again below it.
+
+#define SD_TRIES 5
+
+esp_err_t __real_sdmmc_read_sectors(sdmmc_card_t* card, void* out, size_t start, size_t count);
+esp_err_t __real_sdmmc_write_sectors(sdmmc_card_t* card, const void* in, size_t start, size_t count);
+
+static bool sd_again(esp_err_t err, int* attempt, const char* what, size_t start, size_t count)
+{
+    if (err == ESP_OK || err == ESP_ERR_INVALID_ARG || err == ESP_ERR_INVALID_SIZE || *attempt >= SD_TRIES) {
+        return false;
+    }
+    ESP_LOGW(TAG, "SD %s of %u sectors at %u: %s, attempt %d", what, (unsigned)count, (unsigned)start, esp_err_to_name(err),
+             *attempt);
+    vTaskDelay(pdMS_TO_TICKS(5 << (2 * (*attempt - 1))));
+    ++*attempt;
+    return true;
+}
+
+esp_err_t __wrap_sdmmc_read_sectors(sdmmc_card_t* card, void* out, size_t start, size_t count)
+{
+    esp_err_t err;
+    int       attempt = 1;
+    do {
+        err = __real_sdmmc_read_sectors(card, out, start, count);
+    } while (sd_again(err, &attempt, "read", start, count));
+    return err;
+}
+
+esp_err_t __wrap_sdmmc_write_sectors(sdmmc_card_t* card, const void* in, size_t start, size_t count)
+{
+    esp_err_t err;
+    int       attempt = 1;
+    do {
+        err = __real_sdmmc_write_sectors(card, in, start, count);
+    } while (sd_again(err, &attempt, "write", start, count));
+    return err;
 }

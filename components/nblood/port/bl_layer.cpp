@@ -241,8 +241,19 @@ int32_t videoSetMode(int32_t x, int32_t y, int32_t c, int32_t fs)
     if (videoCheckMode(&x, &y, c, fs, 0) < 0)
         return -1;
 
-    if (x != xres || y != yres || !display_ready)
+    if (x != xres || y != yres || !display_ready || pictures[0] == nullptr)
     {
+        // Three pictures and the frame, or a "no" while the old ones are
+        // still there. The old mode is then set again, so it must not look
+        // as if it were set.
+        size_t const old    = pictures[0] != nullptr ? (size_t)xres * yres * 2 * PICTURES : 0;
+        size_t const wanted = (size_t)x * y * (2 * PICTURES + 1) + 256 * 1024;
+        if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) + old < wanted)
+        {
+            ESP_LOGE(TAG, "No memory for %dx%d", x, y);
+            videomodereset = 1;
+            return -1;
+        }
         if (display_ready)
             tpk_display_present_wait();
         free_pictures();
@@ -253,6 +264,7 @@ int32_t videoSetMode(int32_t x, int32_t y, int32_t c, int32_t fs)
             {
                 ESP_LOGE(TAG, "No memory for the pictures of %dx%d", x, y);
                 free_pictures();
+                videomodereset = 1;
                 return -1;
             }
         }
@@ -261,6 +273,7 @@ int32_t videoSetMode(int32_t x, int32_t y, int32_t c, int32_t fs)
         {
             ESP_LOGE(TAG, "Display set-up failed: %s", esp_err_to_name(res));
             free_pictures();
+            videomodereset = 1;
             return -1;
         }
         display_ready = true;
@@ -376,7 +389,7 @@ static void draw_fps(uint16_t* picture, int w)
 
 static void present(void)
 {
-    if (!display_ready || frame == nullptr || frame_size.x != xres || frame_size.y != yres)
+    if (!display_ready || pictures[0] == nullptr || frame == nullptr || frame_size.x != xres || frame_size.y != yres)
         return;
 
     int64_t const t0 = esp_timer_get_time();
@@ -547,6 +560,7 @@ int32_t initinput(void (*hotplugCallback)(void) /*= nullptr*/)
         joyScanDevices();
 
     bl_input_start();
+    bl_input_start_usb();
     return 0;
 }
 
@@ -617,7 +631,11 @@ static void release_all(void)
 // The character that a key types, on a US keyboard.
 static char character(uint8_t code)
 {
-    if (keyGetState(sc_LeftControl) || keyGetState(sc_RightControl))
+    // The open console keeps Shift and Ctrl to itself.
+    int const  flags = osd != nullptr ? osd->flags : 0;
+    bool const ctrl  = keyGetState(sc_LeftControl) || keyGetState(sc_RightControl) || (flags & OSD_CTRL);
+    bool const shift = keyGetState(sc_LeftShift) || keyGetState(sc_RightShift) || (flags & OSD_SHIFT);
+    if (ctrl)
     {
         char const c = code < 128 ? g_keyAsciiTable[code] : 0;
         if (c >= 'a' && c <= 'z')
@@ -633,7 +651,7 @@ static char character(uint8_t code)
     }
     if (code >= 128)
         return 0;
-    return keyGetState(sc_LeftShift) || keyGetState(sc_RightShift) ? g_keyAsciiTableShift[code] : g_keyAsciiTable[code];
+    return shift ? g_keyAsciiTableShift[code] : g_keyAsciiTable[code];
 }
 
 static void key(uint8_t code, bool down, bool repeat)

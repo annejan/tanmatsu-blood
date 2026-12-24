@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "compat.h"
 #include "baselayer.h"
@@ -69,7 +70,8 @@ static void run_game(void*)
     // that a name without a slash means (bl_files.c).
     static char const* argv[] = {"nblood", "-usecwd", "-nosetup", nullptr, nullptr, nullptr};
     int                argc   = 3;
-    if (ini_name != nullptr)
+    // This option also turns the demos behind the menu off.
+    if (ini_name != nullptr && strcasecmp(ini_name, "BLOOD.INI") != 0)
     {
         argv[argc++] = "-ini";
         argv[argc++] = ini_name;
@@ -138,6 +140,7 @@ extern "C" void bl_tanmatsu_start(bl_fatal_fn fatal, char const* ini)
     log_memory("before the frame");
     bl_video_reserve();
     log_memory("after the frame");
+    bl_input_start();  // the power button also works while the game loads
 
     if (xTaskCreatePinnedToCoreWithCaps(run_game, "bl-game", GAME_STACK_SIZE, nullptr, 5, &game_task, 0,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
@@ -253,12 +256,16 @@ extern "C" void bl_gettime(struct timespec* ts)
 // Cryptic Passage comes with two tile files of its own (tiles.cpp).
 extern "C" char const* bl_art_name(int number, char const* name)
 {
-    if (ini_name != nullptr && strcasecmp(ini_name, "CRYPTIC.INI") == 0)
+    static int8_t have[2] = {-1, -1};
+    if ((number != 7 && number != 15) || ini_name == nullptr || strcasecmp(ini_name, "CRYPTIC.INI") != 0)
+        return name;
+    int const         i    = number == 15;
+    char const* const file = i ? "CPART15.AR_" : "CPART07.AR_";
+    if (have[i] < 0)
     {
-        if (number == 7)
-            return "CPART07.AR_";
-        if (number == 15)
-            return "CPART15.AR_";
+        have[i] = access(file, F_OK) == 0;
+        if (!have[i])
+            ESP_LOGW(TAG, "Cryptic Passage: %s is missing", file);
     }
-    return name;
+    return have[i] ? file : name;
 }

@@ -22,6 +22,7 @@
 #include "bsp/input.h"
 #include "bsp/storage.h"
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -43,7 +44,15 @@ static bool screen_begin(pax_buf_t* fb, size_t* h_res, size_t* v_res) {
     if (bsp_display_get_parameters(h_res, v_res, &format, &endian) != ESP_OK) {
         return false;
     }
-    pax_buf_init(fb, NULL, *h_res, *v_res, PAX_BUF_16_565RGB);
+    // Our own memory: when pax finds none, it frees the pax_buf_t itself,
+    // which is on the stack here.
+    const size_t bytes  = (*h_res * *v_res * 2 + 63) & ~(size_t)63;
+    void*        pixels = heap_caps_aligned_calloc(64, 1, bytes, MALLOC_CAP_SPIRAM);
+    if (pixels == NULL) {
+        ESP_LOGE(TAG, "No memory for a screen");
+        return false;
+    }
+    pax_buf_init(fb, pixels, *h_res, *v_res, PAX_BUF_16_565RGB);
     pax_buf_reversed(fb, endian == BSP_DISPLAY_ENDIAN_BIG);
     switch (bsp_display_get_default_rotation()) {
         case BSP_DISPLAY_ROTATION_90:
@@ -67,7 +76,9 @@ static void screen_end(pax_buf_t* fb, size_t h_res, size_t v_res, const char* fo
     pax_draw_text(fb, 0xFFA0A0A0, pax_font_sky_mono, 16, 48, pax_buf_get_height(fb) - 56, footer);
     bsp_display_blit(0, 0, h_res, v_res, pax_buf_get_pixels(fb));
     bsp_display_wait(UINT32_MAX);
+    void* pixels = (void*)pax_buf_get_pixels(fb);
     pax_buf_destroy(fb);
+    heap_caps_free(pixels);
 }
 
 static void show_screen(const char* message, const char* footer) {

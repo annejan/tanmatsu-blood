@@ -190,7 +190,8 @@ static void sample_pad(void)
     last_sequence = st.sequence;
 
     bl_pad_t now = {0};
-    if (st.gamepad_seen && st.device_connected && st.gamepad.valid) {
+    // Not st.device_connected: it goes when any one of the devices goes.
+    if (st.gamepad_seen && st.gamepad.valid) {
         const gamepad_report_t* g = &st.gamepad;
         now.axis[0]               = (g->lx - 128) * 256;
         now.axis[1]               = (g->ly - 128) * 256;
@@ -258,7 +259,7 @@ bool bl_mouse_buttons(uint8_t* buttons, uint8_t* clicked, int* wheel)
     if (!st.mouse_seen) {
         return false;
     }
-    *buttons    = st.device_connected ? st.mouse.buttons.val & 0x1f : 0;
+    *buttons    = st.mouse.buttons.val & 0x1f;
     *clicked    = st.mouse_pressed & 0x1f;
     *wheel      = st.mouse_scroll - last_scroll;
     last_scroll = st.mouse_scroll;
@@ -335,7 +336,15 @@ void bl_input_start(void)
     }
     xQueueReset(bsp_queue);
     xTaskCreatePinnedToCore(drain, "bl-input", 4096, NULL, 6, &drain_task, 1);
-    xTaskCreatePinnedToCore(start_usb, "bl-usb", 4096, NULL, 3, &usb_task, 1);
+}
+
+void bl_input_start_usb(void)
+{
+    static bool done;
+    if (!done && bsp_queue != NULL) {
+        done = true;
+        xTaskCreatePinnedToCore(start_usb, "bl-usb", 4096, NULL, 3, &usb_task, 1);
+    }
 }
 
 void bl_input_stop(void)

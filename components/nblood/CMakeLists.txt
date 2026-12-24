@@ -140,7 +140,7 @@ idf_component_register(
     SRCS ${nb_srcs} ${port_srcs}
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS ${nb_incs}
-    PRIV_REQUIRES badge-bsp esp_timer esp_pm fatfs
+    PRIV_REQUIRES badge-bsp esp_timer esp_pm fatfs sdmmc
                   tpk_display tpk_audio tpk_sdlog tpk_crashlog tpk_badge_hid tpk_profiler dbopl
     LDFRAGMENTS linker.lf
 )
@@ -175,7 +175,8 @@ set_property(SOURCE port/bl_input.c port/bl_files.c port/bl_memory.cpp APPEND PR
 
 # Names without a slash, missing files and reads: port/bl_files.c. exit():
 # port/bl_tanmatsu.cpp.
-foreach(sym open close read lseek fopen opendir stat access unlink rename mkdir exit)
+foreach(sym open close read lseek fopen opendir stat access unlink rename mkdir exit
+            sdmmc_read_sectors sdmmc_write_sectors)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${sym}")
 endforeach()
 

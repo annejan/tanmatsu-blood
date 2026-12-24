@@ -66,6 +66,8 @@ typedef struct {
 } bl_pad_t;
 
 void bl_input_start(void);
+// After the game has its memory: the USB host takes internal RAM.
+void bl_input_start_usb(void);
 void bl_input_stop(void);
 /// The next key event, or false.
 bool bl_input_poll(bl_event_t* event);

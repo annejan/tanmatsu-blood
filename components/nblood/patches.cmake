@@ -86,7 +86,15 @@ nb_patch(build/src/engine.cpp
 "    daupscaledxdim = max(640, daupscaledxdim)@SEMI@
     daupscaledydim = max(400, daupscaledydim)@SEMI@"
 "    daupscaledxdim = max(320, daupscaledxdim)@SEMI@
-    daupscaledydim = max(200, daupscaledydim)@SEMI@"
+    daupscaledydim = max(200, daupscaledydim)@SEMI@
+    daupscalefactor = 1@SEMI@"
+# The tilted view (delirium) is 320x320, also when the screen is lower.
+"          { (void **)&mirrorBuffer, (size_t) (xdim * ydim)},"
+"          { (void **)&mirrorBuffer, (size_t) max(xdim * ydim, 320 * 320)},"
+"          { (void **)&lookups, (ydim << 2) * (sizeof(lookups[0]) << 1) },"
+"          { (void **)&lookups, (clamped_ydim << 2) * (sizeof(lookups[0]) << 1) },"
+"    horizlookup2 = lookups + (ydim << 2)@SEMI@"
+"    horizlookup2 = lookups + (clamped_ydim << 2)@SEMI@"
 # As for baselayer.cpp below.
 "        *dynarray[i].ptr = Xrealloc(*dynarray[i].ptr, dynarray[i].size)@SEMI@"
 "        *dynarray[i].ptr = bl_fast_realloc(*dynarray[i].ptr, dynarray[i].size)@SEMI@"
@@ -298,4 +306,70 @@ nb_patch(blood/src/levels.cpp
         strncpy(buffer, gEpisodeInfo[nEpisode].levelsInfo[nLevel].Song, BMAX_PATH)@SEMI@
         bReturn = !!sndPlaySong(buffer, true)@SEMI@
     }"
+# Upstream reads this one only for the modern maps, but uses it always:
+# without it the level's statistics do not show.
+"    pLevelInfo->Weather = pIni->GetKeyInt(pzSection, \"Weather\", -0)@SEMI@"
+"    pLevelInfo->Weather = pIni->GetKeyInt(pzSection, \"Weather\", -0)@SEMI@
+    pLevelInfo->showEndScr = pIni->GetKeyBool(pzSection, \"ShowEndingScreen\", 1)@SEMI@"
+)
+nb_patch(blood/src/sound.cpp
+# There is no Ogg decoder: do not read the whole file first.
+"    int32_t fp = S_OpenAudio(songName, 0, 1)@SEMI@"
+"    char const *const pzExt = Bstrrchr(songName, '.')@SEMI@
+    if (pzExt && !Bstrcasecmp(pzExt, \".ogg\"))
+        return 2@SEMI@
+    int32_t fp = S_OpenAudio(songName, 0, 1)@SEMI@"
+# The driver is always stereo.
+"    nStatus = FX_Init(NumVoices, NumChannels, MixRate, initdata)@SEMI@"
+"    nStatus = FX_Init(NumVoices, 2, MixRate, initdata)@SEMI@"
+# A sound that takes the channel of another one must unlock that one's data.
+"    if (pChannel->hVoice > 0)
+        sndKillSound(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(pzSound, \"RAW\")@SEMI@"
+"    blFreeChannel(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(pzSound, \"RAW\")@SEMI@"
+"    if (pChannel->hVoice > 0)
+        sndKillSound(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(pEffect->rawName, \"RAW\")@SEMI@"
+"    blFreeChannel(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(pEffect->rawName, \"RAW\")@SEMI@"
+"    if (pChannel->hVoice > 0)
+        sndKillSound(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(nSound, \"WAV\")@SEMI@"
+"    blFreeChannel(pChannel)@SEMI@
+    pChannel->at5 = gSoundRes.Lookup(nSound, \"WAV\")@SEMI@"
+"    if (pChannel->hVoice > 0)
+        sndKillSound(pChannel)@SEMI@
+    nVolume *= 80@SEMI@"
+"    blFreeChannel(pChannel)@SEMI@
+    nVolume *= 80@SEMI@"
+"        pChannel->at4 &= ~1@SEMI@
+    }
+}
+
+void sndStartWavID("
+"        pChannel->at4 &= ~1@SEMI@
+    }
+    gSoundRes.Unlock(hSfx)@SEMI@
+}
+
+void sndStartWavID("
+"void sndStartSample(const char *pzSound,"
+"static void blFreeChannel(SAMPLE2D *pChannel)
+{
+    if (pChannel->hVoice > 0)
+        sndKillSound(pChannel)@SEMI@
+    if (!pChannel->at5)
+        return@SEMI@
+    if (pChannel->at4 & 2)
+    {
+        gSoundRes.Free(pChannel->at5)@SEMI@
+        pChannel->at4 &= ~2@SEMI@
+    }
+    else
+        gSoundRes.Unlock(pChannel->at5)@SEMI@
+    pChannel->at5 = 0@SEMI@
+}
+
+void sndStartSample(const char *pzSound,"
 )
