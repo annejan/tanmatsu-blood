@@ -213,12 +213,15 @@ extern "C" void bl_tanmatsu_quit(void)
     bl_audio_stop();
     bl_video_stop();
     bl_input_stop();
-#ifndef BLOOD_RELEASE
-    if (bl_autorun_active())
-        ESP_LOGI(TAG, "AUTORUN done");
-#endif
     tpk_sdlog_flush();
     tpk_sdlog_stop();
+#ifndef BLOOD_RELEASE
+    if (bl_autorun_active())
+    {
+        ESP_LOGI(TAG, "AUTORUN done");  // on the console: the files are complete
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+#endif
     bsp_device_restart_to_launcher();
     for (;;)
         vTaskDelay(portMAX_DELAY);

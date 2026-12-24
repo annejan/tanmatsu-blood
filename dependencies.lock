@@ -377,6 +377,6 @@ direct_dependencies:
 - espressif/usb_host_hid
 - idf
 - robotman2412/pax-gfx
-manifest_hash: 3ad970e76da242db40e1537740394fca02f1731889deb8cb2fe76ce457753dd7
+manifest_hash: 6591774390b0115f1c95674722fad6c63f35776528f8b80e16a9a124e6fde0a5
 target: esp32p4
 version: 3.0.0

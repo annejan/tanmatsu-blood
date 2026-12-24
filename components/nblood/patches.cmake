@@ -87,7 +87,8 @@ nb_patch(build/src/engine.cpp
     daupscaledydim = max(400, daupscaledydim)@SEMI@"
 "    daupscaledxdim = max(320, daupscaledxdim)@SEMI@
     daupscaledydim = max(200, daupscaledydim)@SEMI@
-    daupscalefactor = 1@SEMI@"
+    daupscalefactor = 1@SEMI@
+    videoCheckMode(&daupscaledxdim, &daupscaledydim, dabpp, davidoption, 0)@SEMI@"
 # The tilted view (delirium) is 320x320, also when the screen is lower.
 "          { (void **)&mirrorBuffer, (size_t) (xdim * ydim)},"
 "          { (void **)&mirrorBuffer, (size_t) max(xdim * ydim, 320 * 320)},"

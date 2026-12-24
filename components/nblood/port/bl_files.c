@@ -444,9 +444,14 @@ int __wrap_mkdir(const char* path, mode_t mode)
 esp_err_t __real_sdmmc_read_sectors(sdmmc_card_t* card, void* out, size_t start, size_t count);
 esp_err_t __real_sdmmc_write_sectors(sdmmc_card_t* card, const void* in, size_t start, size_t count);
 
-static bool sd_again(esp_err_t err, int* attempt, const char* what, size_t start, size_t count)
+// A card that stalls gets one attempt: the other task's file access gives up
+// after 10 s (CONFIG_FATFS_TIMEOUT_MS).
+#define SD_TIME_US 3000000
+
+static bool sd_again(esp_err_t err, int* attempt, int64_t since, const char* what, size_t start, size_t count)
 {
-    if (err == ESP_OK || err == ESP_ERR_INVALID_ARG || err == ESP_ERR_INVALID_SIZE || *attempt >= SD_TRIES) {
+    if (err == ESP_OK || err == ESP_ERR_INVALID_ARG || err == ESP_ERR_INVALID_SIZE || *attempt >= SD_TRIES ||
+        esp_timer_get_time() - since > SD_TIME_US) {
         return false;
     }
     ESP_LOGW(TAG, "SD %s of %u sectors at %u: %s, attempt %d", what, (unsigned)count, (unsigned)start, esp_err_to_name(err),
@@ -458,20 +463,22 @@ static bool sd_again(esp_err_t err, int* attempt, const char* what, size_t start
 
 esp_err_t __wrap_sdmmc_read_sectors(sdmmc_card_t* card, void* out, size_t start, size_t count)
 {
-    esp_err_t err;
-    int       attempt = 1;
+    const int64_t since = esp_timer_get_time();
+    esp_err_t     err;
+    int           attempt = 1;
     do {
         err = __real_sdmmc_read_sectors(card, out, start, count);
-    } while (sd_again(err, &attempt, "read", start, count));
+    } while (sd_again(err, &attempt, since, "read", start, count));
     return err;
 }
 
 esp_err_t __wrap_sdmmc_write_sectors(sdmmc_card_t* card, const void* in, size_t start, size_t count)
 {
-    esp_err_t err;
-    int       attempt = 1;
+    const int64_t since = esp_timer_get_time();
+    esp_err_t     err;
+    int           attempt = 1;
     do {
         err = __real_sdmmc_write_sectors(card, in, start, count);
-    } while (sd_again(err, &attempt, "write", start, count));
+    } while (sd_again(err, &attempt, since, "write", start, count));
     return err;
 }

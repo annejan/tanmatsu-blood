@@ -23,6 +23,7 @@
 #include "bsp/storage.h"
 #include "esp_app_desc.h"
 #include "esp_heap_caps.h"
+#include "esp_lcd_mipi_dsi.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -35,6 +36,8 @@
 #include "tpk_sdlog.h"
 
 static const char TAG[] = "main";
+
+static bool panel_pixels;  // screen_begin() draws in the driver's memory
 
 // A picture as large as the panel, turned the way the panel is, with the
 // title on it. Only before the game owns the display.
@@ -49,8 +52,12 @@ static bool screen_begin(pax_buf_t* fb, size_t* h_res, size_t* v_res) {
     const size_t bytes  = (*h_res * *v_res * 2 + 63) & ~(size_t)63;
     void*        pixels = heap_caps_aligned_calloc(64, 1, bytes, MALLOC_CAP_SPIRAM);
     if (pixels == NULL) {
-        ESP_LOGE(TAG, "No memory for a screen");
-        return false;
+        // The game ran out of memory: draw in the panel's own picture.
+        esp_lcd_panel_handle_t panel = NULL;
+        if (bsp_display_get_panel(&panel) != ESP_OK || esp_lcd_dpi_panel_get_frame_buffer(panel, 1, &pixels) != ESP_OK) {
+            return false;
+        }
+        panel_pixels = true;
     }
     pax_buf_init(fb, pixels, *h_res, *v_res, PAX_BUF_16_565RGB);
     pax_buf_reversed(fb, endian == BSP_DISPLAY_ENDIAN_BIG);
@@ -78,7 +85,10 @@ static void screen_end(pax_buf_t* fb, size_t h_res, size_t v_res, const char* fo
     bsp_display_wait(UINT32_MAX);
     void* pixels = (void*)pax_buf_get_pixels(fb);
     pax_buf_destroy(fb);
-    heap_caps_free(pixels);
+    if (!panel_pixels) {
+        heap_caps_free(pixels);
+    }
+    panel_pixels = false;
 }
 
 static void show_screen(const char* message, const char* footer) {
@@ -89,6 +99,13 @@ static void show_screen(const char* message, const char* footer) {
         screen_end(&fb, h_res, v_res, footer);
     }
 }
+
+// A test run has nobody to press the key.
+#ifdef BLOOD_RELEASE
+#define MESSAGE_TIME portMAX_DELAY
+#else
+#define MESSAGE_TIME pdMS_TO_TICKS(60000)
+#endif
 
 // Shows a message until a key goes down, then returns to the launcher.
 static void fatal_message(const char* message) {
@@ -102,7 +119,7 @@ static void fatal_message(const char* message) {
         vTaskDelay(pdMS_TO_TICKS(500));
         xQueueReset(queue);
         bsp_input_event_t event;
-        while (xQueueReceive(queue, &event, portMAX_DELAY) == pdTRUE) {
+        while (xQueueReceive(queue, &event, MESSAGE_TIME) == pdTRUE) {
             if (event.type == INPUT_EVENT_TYPE_SCANCODE &&
                 (event.args_scancode.scancode & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) == 0) {
                 break;
@@ -236,7 +253,9 @@ void app_main(void) {
 
 #ifndef BLOOD_RELEASE
     // Before anything that waits for a key.
-    bl_autorun_read();
+    const bool alone = bl_autorun_read();
+#else
+    const bool alone = false;
 #endif
 
     // FAT does not tell upper case from lower case: one name finds both.
@@ -259,7 +278,7 @@ void app_main(void) {
 
     // The add-on Cryptic Passage: its own episode file and maps.
     const char* ini = "BLOOD.INI";
-    if (exists(BL_GAME_DIR "/CRYPTIC.INI") && exists(BL_GAME_DIR "/CP01.MAP")) {
+    if (!alone && exists(BL_GAME_DIR "/CRYPTIC.INI") && exists(BL_GAME_DIR "/CP01.MAP")) {
         ini = pick_game();
         if (ini == NULL) {
             tpk_sdlog_stop();

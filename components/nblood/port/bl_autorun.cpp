@@ -109,6 +109,7 @@ static void clock_task(void*)
     bl_tanmatsu_leave();
     vTaskDelay(pdMS_TO_TICKS(GRACE_MS));
     ESP_LOGE(TAG, "AUTORUN the way out hangs");
+    vTaskDelay(pdMS_TO_TICKS(1500));  // for the log's own task
     bsp_device_restart_to_launcher();
     for (;;)
         vTaskDelay(portMAX_DELAY);
@@ -141,6 +142,17 @@ static void script_task(void*)
     vTaskDelete(nullptr);
 }
 
+// There is a script, so there may be nobody to end a normal game.
+[[noreturn]] static void give_up(char const* why)
+{
+    ESP_LOGE(TAG, "AUTORUN failed: %s", why);
+    tpk_sdlog_stop();
+    vTaskDelay(pdMS_TO_TICKS(200));
+    bsp_device_restart_to_launcher();
+    for (;;)
+        vTaskDelay(portMAX_DELAY);
+}
+
 extern "C" bool bl_autorun_read(void)
 {
     FILE* f = fopen(SCRIPT, "r");
@@ -157,10 +169,7 @@ extern "C" bool bl_autorun_read(void)
     if (rename(SCRIPT, DONE) != 0)
         ok = false;
     if (!ok)
-    {
-        ESP_LOGE(TAG, "AUTORUN the script cannot be used");
-        return false;
-    }
+        give_up("the script cannot be used");
     options[strcspn(options, "\r\n")] = 0;
     ESP_LOGI(TAG, "AUTORUN start: \"%s\", %u s, %d steps", options, run_seconds, step_count);
     int   count = 0;
@@ -168,10 +177,11 @@ extern "C" bool bl_autorun_read(void)
     if (strcmp(options, "-") != 0)
         for (char* word = strtok_r(options, " ", &rest); word != nullptr && count < MAX_ARGS; word = strtok_r(nullptr, " ", &rest))
             arguments[count++] = word;
-    active = xTaskCreatePinnedToCore(clock_task, "bl-autoclock", 4096, nullptr, 8, nullptr, 1) == pdPASS;
-    if (active)
-        xTaskCreatePinnedToCore(script_task, "bl-autorun", 4096, nullptr, 3, nullptr, 1);
-    return active;
+    if (xTaskCreatePinnedToCore(clock_task, "bl-autoclock", 4096, nullptr, 8, nullptr, 1) != pdPASS)
+        give_up("no memory for its clock");
+    active = true;
+    xTaskCreatePinnedToCore(script_task, "bl-autorun", 4096, nullptr, 3, nullptr, 1);
+    return true;
 }
 
 extern "C" bool bl_autorun_active(void) { return active; }
