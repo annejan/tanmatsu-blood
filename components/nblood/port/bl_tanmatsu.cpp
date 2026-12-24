@@ -36,6 +36,7 @@ static char const TAG[] = "blood";
 static TaskHandle_t     game_task, leave_task;
 static bl_fatal_fn      show_error;
 static char const*      ini_name;
+extern "C" uint8_t      bl_hot_area[], _bl_hot_end[];  // bl_hot.c
 static std::atomic_bool leaving{false};
 
 // A failed allocation is logged at once, at most 5 lines a second.
@@ -157,6 +158,7 @@ extern "C" void bl_tanmatsu_start(bl_fatal_fn fatal, char const* ini)
 #ifndef BLOOD_RELEASE
     xTaskCreatePinnedToCore(heartbeat, "bl-heartbeat", 6144, nullptr, 2, nullptr, 1);
     // The last minute before the quit, for port-kit/tools/profile_report.py.
+    tpk_profiler_code_range(bl_hot_area, _bl_hot_end);
     tpk_profiler_start(game_task, 0);
 #endif
     tpk_crashlog_watch();

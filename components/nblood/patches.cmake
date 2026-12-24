@@ -271,7 +271,21 @@ nb_patch(build/src/baselayer.cpp
 "        ylookup = (intptr_t *)bl_fast_realloc(NULL, lastyidx * sizeof(intptr_t))@SEMI@"
 )
 
+# Three callers play the song's name that the level or a saved game holds.
+# It may be a CD track that is not there, or that is switched off by now.
+nb_patch(blood/src/osdcmd.cpp
+"        sndPlaySong(gGameOptions.zLevelSong, true)@SEMI@"
+"        levelTryPlayMusicOrNothing(gGameOptions.nEpisode, gGameOptions.nLevel)@SEMI@"
+)
 nb_patch(blood/src/menu.cpp
+"        if (gGameStarted || gDemo.at1)
+            sndPlaySong(gGameOptions.zLevelSong, true)@SEMI@"
+"        if (gGameStarted || gDemo.at1)
+            levelTryPlayMusicOrNothing(gGameOptions.nEpisode, gGameOptions.nLevel)@SEMI@"
+"    if (MusicToggle && (gGameStarted || gDemo.at1))
+        sndPlaySong(gGameOptions.zLevelSong, true)@SEMI@"
+"    if (MusicToggle && (gGameStarted || gDemo.at1))
+        levelTryPlayMusicOrNothing(gGameOptions.nEpisode, gGameOptions.nLevel)@SEMI@"
 "    ASS_SF2,
 }@SEMI@"
 "}@SEMI@"

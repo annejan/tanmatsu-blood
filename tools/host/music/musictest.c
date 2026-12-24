@@ -4,7 +4,7 @@
 // port/bl_music.c on a PC (run.sh). Two tests:
 //   musictest whole <name> <out.raw>   plays a track once, for a comparison
 //                                      with another decoder
-//   musictest loop <name>              the same track, over its end
+//   musictest loop <name> [n]          a track over its end; each nth read fails
 //   musictest storm <seconds>          starts, stops and volumes from one
 //                                      thread, the mixer in another
 #include <fcntl.h>
@@ -71,9 +71,11 @@ uint32_t ulTaskNotifyTake(int clear, uint32_t ms)
     return n;
 }
 
-static int opened, closed;
+static int         opened, closed;
+static _Atomic int bad_fd = -1;
 int        __real_open(const char* path, int flags, ...)
 {
+    bad_fd       = -1;
     const int fd = open(path + sizeof(BL_SD_MOUNT), flags);  // from the work folder
     if (fd >= 0) {
         __atomic_fetch_add(&opened, 1, __ATOMIC_RELAXED);
@@ -85,8 +87,17 @@ int __real_close(int fd)
     __atomic_fetch_add(&closed, 1, __ATOMIC_RELAXED);
     return close(fd);
 }
-ssize_t __real_read(int fd, void* b, size_t n) { return read(fd, b, n); }
-off_t   __real_lseek(int fd, off_t o, int w) { return lseek(fd, o, w); }
+// Each `bad_every`th read of 32 KB fails, and so does everything with that
+// file until it is opened again, as with FatFs.
+static int bad_every, reads;
+ssize_t    __real_read(int fd, void* b, size_t n)
+{
+    if (bad_every && n > 1000 && ++reads % bad_every == 0) {
+        bad_fd = fd;
+    }
+    return fd == bad_fd ? -1 : read(fd, b, n);
+}
+off_t __real_lseek(int fd, off_t o, int w) { return fd == bad_fd ? -1 : lseek(fd, o, w); }
 
 static _Atomic bool stop;
 static void*         mixer(void* arg)
@@ -127,7 +138,8 @@ int main(int argc, char** argv)
             fwrite(block, 4, 512, out);
         }
         fclose(out);
-    } else if (argc == 3 && strcmp(argv[1], "loop") == 0) {
+    } else if (argc >= 3 && strcmp(argv[1], "loop") == 0) {
+        bad_every = argc > 3 ? atoi(argv[3]) : 0;
         // Every frame counted: the ring must go on after the end.
         int16_t  block[2 * 512];
         uint32_t ms, empty;

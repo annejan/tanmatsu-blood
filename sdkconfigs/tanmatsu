@@ -74,3 +74,5 @@ CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 
 # A level load reads for some seconds without one picture.
 CONFIG_TPK_CRASHLOG_STALL_SECONDS=60
+# The busiest functions run from PSRAM (components/nblood/hot).
+CONFIG_TPK_CRASHLOG_STALL_PSRAM_CODE=y

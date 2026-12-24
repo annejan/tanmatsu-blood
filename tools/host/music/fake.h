@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 
 typedef pthread_mutex_t* SemaphoreHandle_t;
 typedef struct {
@@ -36,6 +37,7 @@ static inline SemaphoreHandle_t xSemaphoreCreateMutex(void)
 int      xTaskCreatePinnedToCore(void (*f)(void*), const char* n, int s, void* a, int p, TaskHandle_t* h, int c);
 void     xTaskNotifyGive(TaskHandle_t t);
 uint32_t ulTaskNotifyTake(int clear, uint32_t ms);
+#define vTaskDelay(ms) usleep((ms) * 100)  // a tenth, as in musictest.c
 
 #define heap_caps_malloc(n, caps)           malloc(n)
 #define heap_caps_aligned_alloc(a, n, caps) aligned_alloc(a, n)

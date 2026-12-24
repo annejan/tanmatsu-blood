@@ -44,7 +44,8 @@ off_t   __real_lseek(int fd, off_t offset, int whence);
 // The file that plays. Only the music task uses it.
 
 typedef struct {
-    int      fd;
+    int         fd;
+    const char* path;
     int32_t  size, pos;
     int32_t  start, len;  // what `data` holds
     uint8_t* data;
@@ -60,16 +61,27 @@ static bool load(track_file_t* f)
     }
     f->start = f->pos & ~(CARD - 1);
     f->len   = 0;
-    if (__real_lseek(f->fd, f->start, SEEK_SET) != f->start) {
-        return false;
+    for (int attempt = 0; attempt < 4; attempt++) {
+        if (attempt > 0) {
+            // FatFs keeps an error in the open file: open it again. The ring
+            // plays on for three seconds.
+            ESP_LOGW(TAG, "Read at %ld: errno %d", (long)f->start, errno);
+            vTaskDelay(pdMS_TO_TICKS(500));
+            if (f->fd >= 0) {
+                __real_close(f->fd);
+            }
+            f->fd = __real_open(f->path, O_RDONLY);
+        }
+        if (f->fd >= 0 && __real_lseek(f->fd, f->start, SEEK_SET) == f->start) {
+            const ssize_t got = __real_read(f->fd, f->data, CARD);
+            if (got > 0) {
+                f->len = (int32_t)got;
+                return f->pos < f->start + f->len;
+            }
+        }
     }
-    const ssize_t got = __real_read(f->fd, f->data, CARD);
-    if (got <= 0) {
-        ESP_LOGE(TAG, "Read at %ld: errno %d", (long)f->start, errno);
-        return false;
-    }
-    f->len = (int32_t)got;
-    return f->pos < f->start + f->len;
+    ESP_LOGE(TAG, "The card does not read: the track ends");
+    return false;
 }
 
 static int track_getc(track_file_t* f) { return load(f) ? f->data[f->pos++ - f->start] : EOF; }
@@ -120,6 +132,7 @@ typedef struct {
     int     fd;  // -1: none
     int32_t size;
     bool    loop;
+    char    path[96];
 } request_t;
 
 static SemaphoreHandle_t lock;  // for all of this block
@@ -141,6 +154,7 @@ static uint32_t decode_us;
 static void play_track(const request_t* track, uint32_t mine)
 {
     file.fd    = track->fd;
+    file.path  = track->path;
     file.size  = track->size;
     file.pos   = 0;
     file.start = 0;
@@ -188,7 +202,9 @@ static void play_track(const request_t* track, uint32_t mine)
     if (decoder != NULL) {
         stb_vorbis_close(decoder);
     }
-    __real_close(file.fd);
+    if (file.fd >= 0) {
+        __real_close(file.fd);
+    }
     xSemaphoreTake(lock, portMAX_DELAY);
     if (generation == mine) {
         complete = true;
@@ -254,15 +270,15 @@ static bool playable(int fd)
 }
 
 // Ends what plays; the task closes its file. `track` comes next.
-static void change(request_t track)
+static void change(const request_t* track)
 {
     xSemaphoreTake(lock, portMAX_DELAY);
     const int unused = next.fd;
-    next             = track;
+    next             = *track;
     generation++;
     head = tail = 0;
     waiting     = true;
-    complete    = track.fd < 0;
+    complete    = track->fd < 0;
     xSemaphoreGive(lock);
     if (unused >= 0) {
         __real_close(unused);
@@ -282,13 +298,13 @@ void bl_music_init(void)
 bool bl_music_play(const char* name, bool loop)
 {
     static const char* const folders[] = {BL_GAME_DIR, BL_GAME_DIR "/music"};
-    int                      fd        = -1;
-    for (int i = 0; i < 2 && fd < 0; i++) {
-        char path[300];
-        if (snprintf(path, sizeof(path), "%s/%s", folders[i], name) < (int)sizeof(path)) {
-            fd = __real_open(path, O_RDONLY);
+    request_t                track     = {.fd = -1, .loop = loop};
+    for (int i = 0; i < 2 && track.fd < 0; i++) {
+        if (snprintf(track.path, sizeof(track.path), "%s/%s", folders[i], name) < (int)sizeof(track.path)) {
+            track.fd = __real_open(track.path, O_RDONLY);
         }
     }
+    const int fd = track.fd;
     if (fd < 0) {
         ESP_LOGW(TAG, "%s is not on the card", name);
         return false;
@@ -300,14 +316,15 @@ bool bl_music_play(const char* name, bool loop)
         return false;
     }
     ESP_LOGI(TAG, "%s, %ld bytes%s", name, (long)size, loop ? ", again and again" : "");
-    change((request_t){.fd = fd, .size = (int32_t)size, .loop = loop});
+    track.size = (int32_t)size;
+    change(&track);
     return true;
 }
 
 void bl_music_stop(void)
 {
     if (lock != NULL && task != NULL) {
-        change((request_t){.fd = -1});
+        change(&(request_t){.fd = -1});
     }
 }
 
