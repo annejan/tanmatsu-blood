@@ -45,7 +45,7 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 6. dcd8786, the graveyard again: the 266 busiest functions run from PSRAM, and a demo no longer yields once a picture. Lowest block 36.4 fps, most of the graveyard 37 to 45, 60 in the lighter parts. Clean quit. The two changes were not measured apart.
 7. dcd8786, the four demos in 4 minutes, as run 3: mean 54.2 fps instead of 45.7, lowest block 36.3 instead of 30.1; 10 of 59 blocks under 45 fps instead of 23. Mixer at most 0.32 s a second; at least 10.4 MB of PSRAM and 110 KB of internal RAM free. Clean quit. This build is also the copy in `/sd/apps/com.annejan.blood`.
 8. 6ac253c, the graveyard with the CD music (Redbook audio on): the ring of 3 s never under 2.8 s, 11 to 12% of core 1 for the decoder and 6 to 11% for the mixer, against 20 to 32% for the mixer with MIDI. Frame rate as in run 6 (lowest 36.8).
-9. Same build, Cryptic Passage by `-map CP01`: loads and plays, 52 to 60 fps. No music, because `-map` makes it a user map.
+9. Same build, Cryptic Passage by `-map CP01`: loads and plays, 57 to 60 fps. No music, because `-map` makes it a user map.
 10. Same build, Cryptic Passage through the menu: its title art, episode and difficulty menus, CP01 with CD track 6; 2.3 s to load the level; 52 to 60 fps.
 11. Same build at 800x480, demo 1: 12 to 24 fps. The picture is sharp, 9.8 ms of a frame is the conversion.
 12. Same build at 320x200, demo 1: 43 to 60 fps.
