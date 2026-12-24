@@ -23,7 +23,7 @@ Blood" from Steam or GOG. In the Steam release they are in
 | `CRYPTIC.INI`, `CP*.MAP`, `CPART07.AR_`, `CPART15.AR_` | Cryptic Passage |
 | `BLOOD000.DEM` to `BLOOD003.DEM` | The demos behind the menu |
 | `LOGO.SMK`, `GTI.SMK`, `CRYPTIC.SMK`, `CRYPTIC.WAV`, the folder `movie` | The films |
-| `blood02.ogg` to `blood09.ogg` | The music of the CD (MIDI music needs no files) |
+| `blood02.ogg` to `blood09.ogg` | The music of the CD: not used yet. The MIDI music needs no files |
 
 With the card in a card reader, `tools/copy-data.sh` copies them:
 

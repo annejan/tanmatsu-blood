@@ -15,9 +15,13 @@
 | Licence | The app is GPL-2.0-only with the BUILD licence | Blood's files say "version 2", with no "or later". No GPL-3 code can go in: not libADLMIDI, not the glue of the Duke3D and Shadow Warrior ports |
 | Changes to upstream | Copies made at configure time, changed by `components/nblood/patches.cmake` | A submodule bump is then enough, and a text that moved stops the build |
 | `NOONE_EXTENSIONS` | Off | 320 KB of code and 1.9 MB of memory. On a PC the demos ran the same with and without |
+| MIDI | The DOSBox OPL emulator (`components/dbopl`) instead of Nuked OPL3 | Nuked takes 335 million instructions a second (simulated): a whole core |
+| Mixer | 22050 Hz, each frame doubled for the codec; 32 voices | No sound of the game is above 22050 Hz |
+| CD music | Off for now: upstream reads a whole Ogg file (up to 6.7 MB) into memory. With "Redbook audio" on, the MIDI song plays | A streaming player comes later |
+| Divisions | `port/bl_div.h` instead of libdivide's tables | 40 instructions a call instead of 362, about 800,000 a picture; same results |
 | Map limits | 1024 sectors, 8192 walls, 4096 sprites, as in 1997 | All 69 maps fit; CP09 is the largest (986, 8002, 1200) |
 | Video | 400x240 by default (twice as large on the panel), and 320x200, 640x384, 800x480 | The 8-bit frame of 96,000 bytes fits in internal RAM |
-| Memory | Engine `.bss`, stack, heap: PSRAM. Tile cache 8 MB | smmalloc wanted 16 MB, the tile cache 96 MB, the sounds of a level 27.7 MB |
+| Memory | Engine `.bss`, stack, heap: PSRAM. Tile cache 8 MB | smmalloc wanted 16 MB, the tile cache 96 MB, the sounds of a level 27.7 MB. The limits in `patches.cmake` bring `.bss` from 16 MB to 4.6 MB. They fix the format of saved games: do not change them after the first release |
 | Sounds | Loaded when heard; the resource cache frees its oldest entries below 1.5 MB free | `gSoundRes.PrecacheSounds()` reads all of SOUNDS.RFF |
 | Input | The left space bar is Right Ctrl (fire), the right one X (second fire), the middle one Space | The engine's default keys fire with Right Ctrl only |
 | Tasks | Game on core 0, priority 5; sound, picture and input on core 1 | As the other ports |
@@ -32,10 +36,16 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 
 ## 4. Builds
 
-None on the badge yet.
+1. 2026-12-24, not on the badge yet: the first build that links. 1666K, so 27 pages of AppFS, with 17 free. Install on the SD card (`make install-sd`): the launcher then makes the room itself.
+
+`tools/host/demotest.sh` compares every picture of the demos between upstream and the patched files. Its steps were run by hand on 2026-12-24 (11,708 of 12,000 the same, the others differ in a few far voxel pixels); the script as a whole was not run yet.
 
 ## Lessons for the skill
 
 - NBlood asks for 16 MB (smmalloc), 96 MB (tile cache) and 27.7 MB (sounds) at the start. Source: NBlood af094bfa `build/include/compat.h:1363`, `blood/src/tile.cpp:89`, `blood/src/blood.cpp:481`. Badge: no. Belongs: storage-memory.md.
 - picolibc defines `CLOCK_MONOTONIC_RAW`, but ESP-IDF's `clock_gettime()` returns `EINVAL` for it: an engine that prefers it has a clock that never moves. Source: ESP-IDF v6.0.2 `components/esp_libc/src/time.c:265-288`. Badge: no. Belongs: symptoms.
 - The Blood sources are GPL-2.0-only. Source: 171 file headers in `blood/src`. Badge: no. Belongs: choosing.md.
+- CMake's `set(args ${ARGN})` drops empty arguments, so a patch list with an empty replacement shifts and can still match. Walk `ARGV${i}` by number. Source: this repository, `components/nblood/CMakeLists.txt` `nb_patch()`. Badge: no. Belongs: scaffold/patching.md (tanmatsu-homm2's `fh_patch` has the same code).
+- libstdc++'s `new (std::nothrow)` calls the throwing `new`, which aborts under ESP-IDF without exceptions. Source: critic report, new_opnt.o disassembled. Badge: no. Belongs: storage-memory.md.
+- Nuked OPL3 cannot run in real time next to a game: 335 million instructions a second against 27 to 41 for DOSBox's. Source: rv32 simulation of NBlood's opl3.cpp. Badge: no. Belongs: audio.md.
+- The ESP32-P4's ROM has miniz functions, and the linker takes them before the ones in an engine: rename the engine's in a prefix header. Source: ESP-IDF v6.0.2 `esp32p4.rom.ld`. Badge: no. Belongs: scaffold/toolchain.md.
