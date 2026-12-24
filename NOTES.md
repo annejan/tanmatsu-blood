@@ -67,7 +67,7 @@ After the review's fixes, also on a PC (2026-12-24): the same pictures in the de
 
 ## Release 0.1.0
 
-2026-12-24: tag `v0.1.0` (a2446db), CI run 51666829952, the binary's sha256 begins with 9687cbc7. It differs from the build that the human played in version, build time and checksums only (77 bytes), and was started once on the badge: it draws pictures. The app repository's pull request is https://github.com/Nicolai-Electronics/app-repository/pull/358 (branch `add-blood-0.1.0`, worktree `~/Projects/app-repository-blood`: remove it after the merge).
+2026-12-24: tag `v0.1.0` (a2446db), CI run 51666829952, the binary's sha256 begins with 9687cbc7. It differs from the build that the human played in version, build time and checksums only (77 bytes), and was started once on the badge: it draws pictures. The app repository's pull request is https://github.com/Nicolai-Electronics/app-repository/pull/358 (merged and deployed the same day).
 
 ## Lessons for the skill
 

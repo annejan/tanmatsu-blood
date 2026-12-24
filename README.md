@@ -16,9 +16,8 @@ and the films, and scripted runs of the four demos, of a new game in both
 games, and of saving and loading. Not tested: a gamepad, and most of the
 levels. Network play is not in this port.
 
-The app is in the [releases](https://github.com/annejan/tanmatsu-blood/releases),
-and is on its way to the badge's app repository
-([pull request 358](https://github.com/Nicolai-Electronics/app-repository/pull/358)).
+Install it from the app repository on the badge, or take the app from the
+[releases](https://github.com/annejan/tanmatsu-blood/releases).
 
 This repository and the app do not include game data. Bring your own copy.
 
