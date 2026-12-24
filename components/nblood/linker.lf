@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The engine's static data without start values goes to PSRAM. The port's own
+# files stay in internal RAM.
+
+[scheme:bl_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:nblood]
+archive: libnblood.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (bl_extram_bss)
+        bl_audio (default)
+        bl_files (default)
+        bl_input (default)
+        bl_layer (default)
+        bl_memory (default)
+        bl_tanmatsu (default)

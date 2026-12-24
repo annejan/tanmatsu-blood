@@ -1,0 +1,7 @@
+[submodule "port-kit"]
+	path = port-kit
+	url = https://github.com/annejan/tanmatsu-port-kit
+[submodule "components/nblood/NBlood"]
+	path = components/nblood/NBlood
+	url = https://github.com/nukeykt/NBlood
+	shallow = true
