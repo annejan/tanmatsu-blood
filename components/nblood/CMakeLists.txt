@@ -176,7 +176,7 @@ set_property(SOURCE port/bl_input.c port/bl_files.c port/bl_memory.cpp APPEND PR
 
 # Names without a slash, missing files and reads: port/bl_files.c. exit():
 # port/bl_tanmatsu.cpp.
-foreach(sym open close read lseek fopen opendir stat access unlink rename mkdir exit
+foreach(sym open close read lseek fopen opendir stat access unlink rename mkdir exit fflush
             sdmmc_read_sectors sdmmc_write_sectors)
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${sym}")
 endforeach()

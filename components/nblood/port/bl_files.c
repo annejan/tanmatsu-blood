@@ -482,3 +482,10 @@ esp_err_t __wrap_sdmmc_write_sectors(sdmmc_card_t* card, const void* in, size_t 
     } while (sd_again(err, &attempt, since, "write", start, count));
     return err;
 }
+
+// fflush(NULL) should flush every open file. The C library here (picolibc)
+// has no list of them and reads through the null pointer. The engine calls it
+// when it has written its settings and before it shows an error.
+int __real_fflush(FILE* f);
+
+int __wrap_fflush(FILE* f) { return __real_fflush(f != NULL ? f : stdout); }

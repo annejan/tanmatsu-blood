@@ -36,7 +36,9 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 
 ## 4. Builds
 
-1. 2026-12-24, not on the badge yet: the first build that links. 1666K, so 27 pages of AppFS, with 17 free. Install on the SD card (`make install-sd`): the launcher then makes the room itself.
+1. 2026-12-24, first boot, an unattended run of 2 minutes (412880c): first picture 4.8 s after the boot; menu, E1M1, walking, turning and shooting work; 52 to 53 fps at 400x240 in the level, 57.6 in a menu; mixer with MIDI 0.15 to 0.2 s a second of core 1; 14.8 MB of PSRAM and 115 KB of internal RAM free; the game's stack used 24 KB of 256. Crash at the quit: `fflush(NULL)`.
+
+Before that, not on the badge: the first build that links. 1666K, so 27 pages of AppFS, with 17 free. Install on the SD card (`make install-sd`): the launcher then makes the room itself.
 
 `tools/host/demotest.sh` compares every picture of the demos between upstream and the patched files. Its steps were run by hand on 2026-12-24 (11,708 of 12,000 the same, the others differ in a few far voxel pixels); the script as a whole was not run yet.
 
@@ -56,3 +58,4 @@ After the review's fixes, also on a PC (2026-12-24): the same pictures in the de
 - `pax_buf_init()` with no memory calls `free()` on the caller's `pax_buf_t`: give it your own pixels. Source: pax_gfx.c:121-125 (2.2.2). Badge: no. Belongs: tanmatsu conventions, display.
 - tpk_profiler samples once a tick: at `CONFIG_FREERTOS_HZ=1000` that is 1000 Hz, so the file holds 6 s, the times in `profile_report.py` are ten times too long and the game is slowed. `tpk_profiler_stop()` also waits for ever when the sampler could not start. Fixed in this repository's copy, `components/tpk_profiler`, which goes when tanmatsu-port-kit has the fix. Source: tpk_profiler.c:53,86,94 (cfabc18). Badge: no. Belongs: tanmatsu-port-kit; diagnostics.md.
 - An app with a test script needs its clock before anything that waits for a key: a choice of games and an error screen both kept the badge. Source: `components/nblood/port/bl_autorun.cpp`, `main/main.c`. Badge: no. Belongs: tanmatsu unattended.md.
+- `fflush(NULL)` crashes under ESP-IDF 6: picolibc's fflush() reads through the pointer (Load access fault, MTVAL 0x14). Build engines call it after writing the settings and before showing an error. `--wrap=fflush`. Source: `port/bl_files.c`; crash record of run 1. Badge: yes. Belongs: symptoms/3-crash-at-load.md or toolchain.md.
