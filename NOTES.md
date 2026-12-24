@@ -65,13 +65,9 @@ Before that, not on the badge: the first build that links. 1666K, so 27 pages of
 
 After the review's fixes, also on a PC (2026-12-24): the same pictures in the demos as before the fixes; the delirium view forced on, with AddressSanitizer in the renderer, overran `lookups` before the fix and not after it, at 400x240 and 320x200; save, load, save, load and 600 more ticks at four places in the demos, without a memory error. A saved game is 300 to 490 KB.
 
-## Release 0.1.0: what is left
+## Release 0.1.0
 
-The repository is public and `main` builds in CI. After the human's test:
-
-1. README: what the human tested. Push, wait for CI.
-2. `git tag -a v0.1.0`, push `refs/tags/v0.1.0`, wait for the release job, set the notes (`build/release/notes-0.1.0.md`).
-3. The app repository's worktree `~/Projects/app-repository-blood`, branch `add-blood-0.1.0` from upstream/main, has the folder `com.annejan.blood` without the binary: add `blood-tanmatsu.bin` of the release as `blood.bin`, check, commit, push to the fork, pull request (`build/release/pr-0.1.0.md`). Then remove the worktree.
+2026-12-24: tag `v0.1.0` (a2446db), CI run 51666829952, the binary's sha256 begins with 9687cbc7. It differs from the build that the human played in version, build time and checksums only (77 bytes), and was started once on the badge: it draws pictures. The app repository's pull request is https://github.com/Nicolai-Electronics/app-repository/pull/358 (branch `add-blood-0.1.0`, worktree `~/Projects/app-repository-blood`: remove it after the merge).
 
 ## Lessons for the skill
 
