@@ -360,6 +360,13 @@ void bl_input_stop(void)
 
 bool bl_input_poll(bl_event_t* event) { return events != NULL && xQueueReceive(events, event, 0) == pdTRUE; }
 
+void bl_input_inject(uint8_t code, bool down)
+{
+    if (events != NULL) {
+        send(code, down, BL_BAR_NONE);
+    }
+}
+
 bool bl_input_overflowed(void)
 {
     const bool was = overflowed;

@@ -68,7 +68,7 @@ static void run_game(void*)
 {
     // No warm-up of 20 frames, no start window; the data is in the folder
     // that a name without a slash means (bl_files.c).
-    static char const* argv[] = {"nblood", "-usecwd", "-nosetup", nullptr, nullptr, nullptr};
+    static char const* argv[] = {"nblood", "-usecwd", "-nosetup", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     int                argc   = 3;
     // This option also turns the demos behind the menu off.
     if (ini_name != nullptr && strcasecmp(ini_name, "BLOOD.INI") != 0)
@@ -76,6 +76,11 @@ static void run_game(void*)
         argv[argc++] = "-ini";
         argv[argc++] = ini_name;
     }
+#ifndef BLOOD_RELEASE
+    if (bl_autorun_active())
+        for (char const* const* a = bl_autorun_arguments(); *a != nullptr; ++a)
+            argv[argc++] = *a;
+#endif
     ESP_LOGI(TAG, "Starting NBlood with %s: internal %u free, PSRAM %u free", ini_name ? ini_name : "BLOOD.INI",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     tpk_sdlog_flush();
@@ -208,6 +213,10 @@ extern "C" void bl_tanmatsu_quit(void)
     bl_audio_stop();
     bl_video_stop();
     bl_input_stop();
+#ifndef BLOOD_RELEASE
+    if (bl_autorun_active())
+        ESP_LOGI(TAG, "AUTORUN done");
+#endif
     tpk_sdlog_flush();
     tpk_sdlog_stop();
     bsp_device_restart_to_launcher();

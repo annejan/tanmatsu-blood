@@ -392,6 +392,9 @@ static void present(void)
     if (!display_ready || pictures[0] == nullptr || frame == nullptr || frame_size.x != xres || frame_size.y != yres)
         return;
 
+#ifndef BLOOD_RELEASE
+    bl_autorun_picture(frame, xres, yres, lut);
+#endif
     int64_t const t0 = esp_timer_get_time();
     // Three pictures: one on its way to the panel, one waiting, one free.
     uint16_t* picture = nullptr;
@@ -560,7 +563,11 @@ int32_t initinput(void (*hotplugCallback)(void) /*= nullptr*/)
         joyScanDevices();
 
     bl_input_start();
-    bl_input_start_usb();
+#ifndef BLOOD_RELEASE
+    // The USB host takes the USB console away: a test run reads it.
+    if (!bl_autorun_active())
+#endif
+        bl_input_start_usb();
     return 0;
 }
 

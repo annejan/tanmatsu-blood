@@ -56,6 +56,7 @@ endforeach()
 
 set(port_srcs
     port/bl_audio.cpp
+    port/bl_autorun.cpp
     port/bl_files.c
     port/bl_game.cpp
     port/bl_input.c

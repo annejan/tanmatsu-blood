@@ -234,6 +234,11 @@ void app_main(void) {
         return;
     }
 
+#ifndef BLOOD_RELEASE
+    // Before anything that waits for a key.
+    bl_autorun_read();
+#endif
+
     // FAT does not tell upper case from lower case: one name finds both.
     static const char* const needed[] = {"BLOOD.RFF", "GUI.RFF", "SOUNDS.RFF", "BLOOD.INI", "SURFACE.DAT", "TILES000.ART"};
     for (size_t i = 0; i < sizeof(needed) / sizeof(needed[0]); i++) {

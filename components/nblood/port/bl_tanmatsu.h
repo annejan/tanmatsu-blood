@@ -69,6 +69,8 @@ void bl_input_start(void);
 // After the game has its memory: the USB host takes internal RAM.
 void bl_input_start_usb(void);
 void bl_input_stop(void);
+/// A key event that no key sent (bl_autorun.cpp).
+void bl_input_inject(uint8_t code, bool down);
 /// The next key event, or false.
 bool bl_input_poll(bl_event_t* event);
 /// True once after events were lost: a key may miss its release.
@@ -93,6 +95,16 @@ void bl_game_quit(void);
 void bl_audio_stop(void);
 /// Microseconds in the mixer, music included, since the last call.
 uint32_t bl_audio_take_us(void);
+
+// bl_autorun.cpp: a test run with nobody at the badge, not in releases
+
+/// Reads the script and starts its clock. False: there is none.
+bool bl_autorun_read(void);
+bool bl_autorun_active(void);
+/// Options for the engine, up to a null pointer.
+const char* const* bl_autorun_arguments(void);
+/// The engine's picture: 8 bits a pixel, with an RGB565 palette.
+void bl_autorun_picture(const uint8_t* pixels, int width, int height, const uint16_t* palette);
 
 // bl_files.c
 
