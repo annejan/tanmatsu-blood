@@ -8,6 +8,7 @@
   - Modern-map extensions off, network play off.
 - 2026-12-24: test on the badge without the human; the Amiga emulator and ink may leave AppFS (both done).
 - 2026-12-24: prepare the public repository and everything else, so that the app repository's pull request can follow the human's test. The tag and the pull request wait for that test.
+- 2026-12-24: the mix of licences (GPL-2.0-only, BUILD, Apache-2.0 of ESP-IDF) is not a problem for the release.
 
 ## 2. Decisions
 
