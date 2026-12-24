@@ -4,7 +4,8 @@
 // A test run with nobody at the badge (debug builds only). The file
 // /sd/blood/autorun.txt holds:
 //
-//   line 1   options for the engine, such as "-map E1M1", or "-" for none
+//   line 1   options for the engine, such as "-map E1M1", or "-" for none;
+//            "cryptic" as the first one plays the add-on Cryptic Passage
 //   line 2   the seconds until the app leaves, counted from its start
 //   others   "<seconds> <what>", counted from the engine's first picture:
 //            a key's name     tap it (0.1 s)
@@ -153,6 +154,8 @@ static void script_task(void*)
         vTaskDelay(portMAX_DELAY);
 }
 
+static bool cryptic;
+
 extern "C" bool bl_autorun_read(void)
 {
     FILE* f = fopen(SCRIPT, "r");
@@ -174,9 +177,13 @@ extern "C" bool bl_autorun_read(void)
     ESP_LOGI(TAG, "AUTORUN start: \"%s\", %u s, %d steps", options, run_seconds, step_count);
     int   count = 0;
     char* rest  = nullptr;
-    if (strcmp(options, "-") != 0)
-        for (char* word = strtok_r(options, " ", &rest); word != nullptr && count < MAX_ARGS; word = strtok_r(nullptr, " ", &rest))
+    for (char* word = strtok_r(options, " ", &rest); word != nullptr && count < MAX_ARGS; word = strtok_r(nullptr, " ", &rest))
+    {
+        if (strcasecmp(word, "cryptic") == 0)
+            cryptic = true;
+        else if (strcmp(word, "-") != 0)
             arguments[count++] = word;
+    }
     if (xTaskCreatePinnedToCore(clock_task, "bl-autoclock", 4096, nullptr, 8, nullptr, 1) != pdPASS)
         give_up("no memory for its clock");
     active = true;
@@ -185,6 +192,8 @@ extern "C" bool bl_autorun_read(void)
 }
 
 extern "C" bool bl_autorun_active(void) { return active; }
+
+extern "C" bool bl_autorun_cryptic(void) { return cryptic; }
 
 extern "C" char const* const* bl_autorun_arguments(void) { return arguments; }
 

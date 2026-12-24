@@ -278,6 +278,11 @@ void app_main(void) {
 
     // The add-on Cryptic Passage: its own episode file and maps.
     const char* ini = "BLOOD.INI";
+#ifndef BLOOD_RELEASE
+    if (alone && bl_autorun_cryptic()) {
+        ini = "CRYPTIC.INI";
+    }
+#endif
     if (!alone && exists(BL_GAME_DIR "/CRYPTIC.INI") && exists(BL_GAME_DIR "/CP01.MAP")) {
         ini = pick_game();
         if (ini == NULL) {

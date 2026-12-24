@@ -17,7 +17,7 @@
 | `NOONE_EXTENSIONS` | Off | 320 KB of code and 1.9 MB of memory. On a PC the demos ran the same with and without |
 | MIDI | The DOSBox OPL emulator (`components/dbopl`) instead of Nuked OPL3 | Nuked takes 335 million instructions a second (simulated): a whole core |
 | Mixer | 22050 Hz, each frame doubled for the codec; 32 voices | No sound of the game is above 22050 Hz |
-| CD music | Off for now: upstream reads a whole Ogg file (up to 6.7 MB) into memory. With "Redbook audio" on, the MIDI song plays | A streaming player comes later |
+| CD music | `port/bl_music.c` streams the Ogg files with stb_vorbis: a task on core 1 decodes ahead into a ring of 3 s in PSRAM. Off by default, as upstream (Options, Sound, Redbook audio); without the files the MIDI song plays | Upstream reads a whole file, up to 6.7 MB, into memory. Tested on a PC with `tools/host/music/run.sh` |
 | Divisions | `port/bl_div.h` instead of libdivide's tables | 40 instructions a call instead of 362, about 800,000 a picture; same results |
 | Map limits | 1024 sectors, 8192 walls, 4096 sprites, as in 1997 | All 69 maps fit; CP09 is the largest (986, 8002, 1200) |
 | Video | 400x240 by default (twice as large on the panel), and 320x200, 640x384, 800x480 | The 8-bit frame of 96,000 bytes fits in internal RAM |

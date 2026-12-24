@@ -116,6 +116,8 @@ uint32_t bl_music_take_us(uint32_t* ready_ms, uint32_t* empty);
 /// Reads the script and starts its clock. False: there is none.
 bool bl_autorun_read(void);
 bool bl_autorun_active(void);
+/// The script asks for Cryptic Passage.
+bool bl_autorun_cryptic(void);
 /// Options for the engine, up to a null pointer.
 const char* const* bl_autorun_arguments(void);
 /// The engine's picture: 8 bits a pixel, with an RGB565 palette.
