@@ -40,6 +40,9 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 
 2. 2026-12-24, 0d6bd8d, unattended: clean quit; save 0.6 s and quick load 0.4 s as the longest picture; 52 to 60 fps in E1M1 (60 is the engine's limit).
 3. Same build, the four demos in 4 minutes: no crash; mean 45.7 fps over 59 blocks of 4 s, lowest 30.1 (the graveyard of E1M1, 0:35 to 1:05); mixer at most 0.31 s a second; at least 13.3 MB of PSRAM free. No human has seen the panel or heard the speaker yet: the pictures are the engine's own, from the card, and the host's camera did not see the badge.
+4. 2026-12-24, 2876751, the graveyard for 72 s: the 16-bit picture on both cores takes 1.85 ms instead of 2.67. The lowest block goes from 30.1 to 30.8 fps. Voxels (the gravestones) are 14% of the time.
+5. 91311de, does not start: an illegal instruction before `app_main` (see the lesson on PSRAM code). The crash guard brought the launcher back.
+6. dcd8786, the graveyard again: the 266 busiest functions run from PSRAM, and a demo no longer yields once a picture. Lowest block 36.4 fps, most of the graveyard 37 to 45, 60 in the lighter parts. Clean quit. The two changes were not measured apart.
 
 Files of these runs: `build/runs/` (not in git).
 
@@ -64,3 +67,5 @@ After the review's fixes, also on a PC (2026-12-24): the same pictures in the de
 - tpk_profiler samples once a tick: at `CONFIG_FREERTOS_HZ=1000` that is 1000 Hz, so the file holds 6 s, the times in `profile_report.py` are ten times too long and the game is slowed. `tpk_profiler_stop()` also waits for ever when the sampler could not start. Fixed in this repository's copy, `components/tpk_profiler`, which goes when tanmatsu-port-kit has the fix. Source: tpk_profiler.c:53,86,94 (cfabc18). Badge: no. Belongs: tanmatsu-port-kit; diagnostics.md.
 - An app with a test script needs its clock before anything that waits for a key: a choice of games and an error screen both kept the badge. Source: `components/nblood/port/bl_autorun.cpp`, `main/main.c`. Badge: no. Belongs: tanmatsu unattended.md.
 - `fflush(NULL)` crashes under ESP-IDF 6: picolibc's fflush() reads through the pointer (Load access fault, MTVAL 0x14). Build engines call it after writing the settings and before showing an error. `--wrap=fflush`. Source: `port/bl_files.c`; crash record of run 1. Badge: yes. Belongs: symptoms/3-crash-at-load.md or toolchain.md.
+- Code that runs from PSRAM (`hot/`) must not hold anything that `--wrap`ped file calls use: ESP-IDF opens the console with `open()` before the first constructor, so before the copy. The app dies with an illegal instruction before `app_main`, and only the first second of the console shows it. `tools/hot_functions.py` leaves out `port/bl_files.c`. Source: `build/runs/early8.log`, dcd8786. Badge: yes. Belongs: scaffold/toolchain.md, "Hot code runs faster from PSRAM".
+- The PSRAM code method in a Build engine: 273 KB, 266 functions, 30.8 to 36.4 fps in the slowest scene (one run each, together with one yield a picture less). Source: runs 4 and 6. Badge: yes. Belongs: scaffold/toolchain.md; symptoms/6-slow.md.
