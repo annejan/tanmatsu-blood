@@ -55,6 +55,13 @@ static void alloc_failed(size_t size, uint32_t caps, char const* function)
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }
 
+static void log_memory(char const* when)
+{
+    ESP_LOGI(TAG, "Memory %s: internal %u free, largest %u; PSRAM %u free, largest %u", when,
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+}
+
 // What main() in sdlayer.cpp does.
 static void run_game(void*)
 {
@@ -128,6 +135,9 @@ extern "C" void bl_tanmatsu_start(bl_fatal_fn fatal, char const* ini)
         esp_pm_lock_acquire(pm_lock);
 #endif
     heap_caps_register_failed_alloc_callback(alloc_failed);
+    log_memory("before the frame");
+    bl_video_reserve();
+    log_memory("after the frame");
 
     if (xTaskCreatePinnedToCoreWithCaps(run_game, "bl-game", GAME_STACK_SIZE, nullptr, 5, &game_task, 0,
                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)

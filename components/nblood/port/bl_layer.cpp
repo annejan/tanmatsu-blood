@@ -158,36 +158,48 @@ char const* videoGetDisplayName(int) { return "Tanmatsu"; }
 
 int32_t videoSetVsync(int32_t) { return 0; }
 
-// The frame that the engine draws into, 8 bits a pixel. In internal RAM when
-// it fits: the renderer reads back what it wrote (translucency, the sky).
+// The frame that the engine draws into, 8 bits a pixel. Up to 400x240 it is
+// in internal RAM: the renderer writes its pixels in columns, and reads back
+// what it wrote (translucency). That one is taken before the game starts,
+// while there is a block of its size, and stays.
 
-#define SMALL_FRAME_BYTES     (400 * 240)
-#define INTERNAL_LEFT_AT_LEAST (96 * 1024)
+#define SMALL_FRAME_BYTES (400 * 240)
 
-static uint8_t* frame;
-static size_t   frame_bytes;
+static uint8_t* small_frame;
+static uint8_t* large_frame;
+static uint8_t* frame;  // one of the two
 static vec2_t   frame_size;
+
+extern "C" void bl_video_reserve(void)
+{
+    small_frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, SMALL_FRAME_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    if (small_frame == nullptr)
+    {
+        ESP_LOGW(TAG, "The frame goes to PSRAM");
+        small_frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, SMALL_FRAME_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
+}
 
 bool softsurface_initialize(vec2_t size, vec2_t)
 {
     softsurface_destroy();
-    frame_size  = size;
-    frame_bytes = (size.x * size.y + 127) & ~127;
-    if (size.x * size.y <= SMALL_FRAME_BYTES
-        && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) >= frame_bytes + INTERNAL_LEFT_AT_LEAST)
-        frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, frame_bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    bool const internal = frame != nullptr;
+    int const bytes = size.x * size.y;
+    frame_size      = size;
+    if (bytes > SMALL_FRAME_BYTES)
+        frame = large_frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, (bytes + 127) & ~127, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    else
+        frame = small_frame;
     if (frame == nullptr)
-        frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, frame_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    ESP_LOGI(TAG, "Frame %dx%d in %s", size.x, size.y, frame == nullptr ? "no memory" : internal ? "internal RAM" : "PSRAM");
-    return frame != nullptr;
+        bl_tanmatsu_fatal("The game ran out of memory for the picture.");
+    memset(frame, 0, bytes);
+    return true;
 }
 
 void softsurface_destroy()
 {
-    heap_caps_free(frame);
+    heap_caps_free(large_frame);
+    large_frame = nullptr;
     frame       = nullptr;
-    frame_bytes = 0;
 }
 
 void     softsurface_setPalette(void*, uint32_t, uint32_t, uint32_t) {}

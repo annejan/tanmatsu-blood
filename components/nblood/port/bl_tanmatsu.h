@@ -39,6 +39,8 @@ void bl_tanmatsu_leave(void);
 // bl_layer.cpp: the picture
 
 /// Wait for the last picture, at most half a second.
+// Takes the internal RAM for the picture: before anything else can.
+void bl_video_reserve(void);
 void bl_video_stop(void);
 /// Show or hide the frame rate.
 void bl_video_toggle_fps(void);
