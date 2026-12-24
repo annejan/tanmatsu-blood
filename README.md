@@ -9,13 +9,12 @@ that the build applies to copies.
 Blood and the add-on Cryptic Passage run at 37 to 60 frames a second at
 400x240, scaled to the whole screen. The slowest place so far is the graveyard
 of the first level; most of the rest is above 50. It has music (MIDI or the
-tracks of the CD), sound, saved games and the demos.
+tracks of the CD), sound, the films, saved games and the demos.
 
-So far it is tested on the badge with scripted runs only: the four demos, a new
-game in both games, saving and loading, and the way back to the launcher. The
-first play by hand is still to come. Not tested: a USB
-mouse, keyboard or gamepad, the films, and most of the levels. Network play is
-not in this port.
+Tested on the badge: played by hand with a USB mouse and a keyboard, with sound
+and the films, and scripted runs of the four demos, of a new game in both
+games, and of saving and loading. Not tested: a gamepad, and most of the
+levels. Network play is not in this port.
 
 This repository and the app do not include game data. Bring your own copy.
 
@@ -64,8 +63,8 @@ Passage on the card, the app asks at the start which game to play.
 | Volume keys | Speaker volume |
 | Power button | Leave the game |
 
-A USB mouse, keyboard or gamepad on the USB-A port should work too, but that
-is not tested.
+A USB mouse or keyboard on the USB-A port works too. A gamepad should work, but
+that is not tested.
 
 ## Build
 

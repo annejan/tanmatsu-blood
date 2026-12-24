@@ -54,7 +54,8 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 12. Same build at 320x200, demo 1: 43 to 60 fps.
 13. The release build of 0.1.0's code from GitHub Actions (run 51632894673, commit of `main` before the tag; 1,554,336 bytes, 24 pages): starts, and draws 308 pictures in 5.2 s in the first demo (`numframes`, read over JTAG). Installed in AppFS and as the card copy, for the human's test. The panic path of the release build was not tried.
 
-The films (16 files, 82 MB) went to the card in a card reader: 16 s to write, and every file read back the same. They have not played on the badge yet.
+The films (16 files, 82 MB) went to the card in a card reader: 16 s to write, and every file read back the same. 
+The human's playtest of build 13 with the films (2026-12-24): the logos play, "not fullscreen"; the start screen and the game start; the intro film has the full height; "Playing with mouse and keyboard is awesome", sound and picture all good. The logos are as in the original: the Monolith film has black bars of its own (320x144 of 320x200), and the GT film is 320x320, which the engine shows 1:1 in 640x480 as DOS Blood did.
 
 Files of these runs: `build/runs/` (not in git).
 
