@@ -89,6 +89,7 @@ static void heartbeat(void*)
 {
     uint32_t last_shown = 0;
     int64_t  last       = esp_timer_get_time();
+    unsigned beat = 0, stack_left = 0;
     for (;;)
     {
         vTaskDelay(pdMS_TO_TICKS(4000));
@@ -98,6 +99,9 @@ static void heartbeat(void*)
         uint32_t reads, bytes, read_us;
         bl_files_take_stats(&reads, &bytes, &read_us);
         uint32_t const span = (uint32_t)((now - last) / 1000);
+        // This one reads all of the stack that was never used, from PSRAM.
+        if (beat++ % 16 == 0 && game_task != nullptr)
+            stack_left = (unsigned)uxTaskGetStackHighWaterMark(game_task);
         ESP_LOGI(TAG,
                  "alive: %u pictures shown in %u ms; mixer %u us a second; card %u reads, %u K, %u ms; internal %u free, "
                  "PSRAM %u free, stack %u left",
@@ -105,7 +109,7 @@ static void heartbeat(void*)
                  (unsigned)((uint64_t)bl_audio_take_us() * 1000 / span), (unsigned)reads, (unsigned)(bytes / 1024),
                  (unsigned)(read_us / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
-                 game_task ? (unsigned)uxTaskGetStackHighWaterMark(game_task) : 0);
+                 stack_left);
         last_shown = shown.presented;
         last       = now;
         tpk_sdlog_sync();

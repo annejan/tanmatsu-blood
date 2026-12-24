@@ -36,6 +36,23 @@ extern "C" void* bl_realloc(void* p, size_t bytes)
 
 extern "C" void bl_free(void* p) { heap_caps_free(p); }
 
+#define FAST_BYTES    8192          // the largest table that goes to internal RAM
+#define FAST_RESERVE (96 * 1024)    // to leave for the system
+
+extern "C" void* bl_fast_realloc(void* p, size_t bytes)
+{
+    if (bytes <= FAST_BYTES && heap_caps_get_free_size(MALLOC_CAP_INTERNAL) > FAST_RESERVE + bytes)
+    {
+        void* const fast = heap_caps_realloc(p, bytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        if (fast != nullptr)
+            return fast;
+    }
+    void* const slow = bl_realloc(p, bytes);
+    if (slow == nullptr)
+        bl_tanmatsu_fatal("The game ran out of memory.");
+    return slow;
+}
+
 // The resource cache (resource.cpp, Alloc()) gives its oldest entries back
 // when this says no: when less than the reserve would stay free.
 #define RESERVE (1536 * 1024)

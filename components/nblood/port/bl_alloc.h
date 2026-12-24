@@ -21,6 +21,8 @@ extern "C" {
 void* bl_malloc(size_t bytes, size_t alignment);
 void* bl_realloc(void* p, size_t bytes);
 void  bl_free(void* p);
+// For the engine's small tables: internal RAM while there is enough.
+void* bl_fast_realloc(void* p, size_t bytes);
 }
 
 namespace sm

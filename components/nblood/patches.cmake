@@ -23,23 +23,95 @@ nb_patch(build/include/build.h
 # define MAXYDIM 640
 # define MINXDIM 320
 # define MINYDIM 200"
+"#define MAXTILES 30720"
+"#define MAXTILES 10240"
+"#define MAXVOXELS 2048"
+"#define MAXVOXELS 256"
 )
 nb_patch(blood/src/db.h
 "#define kMaxXSprites 16384
 #define kMaxXWalls 16384
 #define kMaxXSectors 4096"
-"#define kMaxXSprites 4096
-#define kMaxXWalls 2048
-#define kMaxXSectors 1024"
+"#define kMaxXSprites 2048
+#define kMaxXWalls 1024
+#define kMaxXSectors 512"
+)
+nb_patch(blood/src/levels.h
+"  #define kMaxLevels 64"
+"  #define kMaxLevels 16"
+)
+nb_patch(blood/src/view.cpp
+"#define kMaxInterpolations (16384+kMaxInterpolationsPanning)"
+"#define kMaxInterpolations (4096+kMaxInterpolationsPanning)"
+"    char tempbuf[80]@SEMI@
+    int width = tilesiz[nTile].x+1@SEMI@
+    x <<= 16@SEMI@"
+# Digits and a wide loading picture come from NBlood's own nblood.pk3, which
+# this port does not bring. The game's digits have the same size.
+"    char tempbuf[80]@SEMI@
+    if (nTile >= kSBarNumberHealth && nTile < kSBarNegative && tilesiz[nTile].x == 0)
+        nTile = nTile == kSBarNumberHealth ? 2190 : 2240@SEMI@
+    int width = tilesiz[nTile].x+1@SEMI@
+    x <<= 16@SEMI@"
+"        if (yxaspect >= 65536)
+        {"
+"        if (yxaspect >= 65536 || tilesiz[kLoadScreenWideBack].x == 0)
+        {"
+)
+# The loader does not look at the limits: a larger map would write past the
+# arrays.
+nb_patch(blood/src/db.cpp
+"    numwalls = mapHeader.at21@SEMI@"
+"    numwalls = mapHeader.at21@SEMI@
+    if ((unsigned)mapHeader.at1f >= kMaxSectors || (unsigned)mapHeader.at21 > kMaxWalls || (unsigned)mapHeader.at23 > kMaxSprites)
+        ThrowError(\"This map is too large: %d sectors, %d walls, %d sprites\", mapHeader.at1f, mapHeader.at21, mapHeader.at23)@SEMI@"
+)
+# Room over room is for maps of a later format only: one level of it.
+nb_patch(build/src/engine_priv.h
+"# define YAX_MAXDRAWS 8"
+"# define YAX_MAXDRAWS 1"
+)
+nb_patch(build/src/cache1d.cpp
+"#define MAXCACHEOBJECTS 16384"
+"#define MAXCACHEOBJECTS 4096"
 )
 
 # The engine asks for at least 640x400 and divides that by a scale of its
 # own. The panel's PPA scales here.
 nb_patch(build/src/engine.cpp
+# Half a megabyte for each width of the view that is in use, for voxels.
+# Upstream uses this smaller size on phones.
+"# define DISTRECIPSIZ 131072"
+"# define DISTRECIPSIZ (65536+256)"
 "    daupscaledxdim = max(640, daupscaledxdim)@SEMI@
     daupscaledydim = max(400, daupscaledydim)@SEMI@"
 "    daupscaledxdim = max(320, daupscaledxdim)@SEMI@
     daupscaledydim = max(200, daupscaledydim)@SEMI@"
+# As for baselayer.cpp below.
+"        *dynarray[i].ptr = Xrealloc(*dynarray[i].ptr, dynarray[i].size)@SEMI@"
+"        *dynarray[i].ptr = bl_fast_realloc(*dynarray[i].ptr, dynarray[i].size)@SEMI@"
+# A walk through all walls for each picture, for a flag of EDuke32 that the
+# game's maps do not have. Look at 128 walls each time, and do the walk when
+# one has the flag.
+"    for (int i = 0@SEMI@ i < numwalls@SEMI@ ++i)
+    {
+        if ((wall[i].cstat & CSTAT_WALL_ROTATE_90) != CSTAT_WALL_ROTATE_90)"
+"    static int blWalls, blNext@SEMI@
+    static bool blRotated@SEMI@
+    if (blWalls != numwalls)
+    {
+        blWalls = numwalls@SEMI@
+        blNext = 0@SEMI@
+        blRotated = false@SEMI@
+    }
+    for (int n = 128@SEMI@ n > 0 && blNext < numwalls@SEMI@ --n, ++blNext)
+        blRotated |= (wall[blNext].cstat & CSTAT_WALL_ROTATE_90) != 0@SEMI@
+    if (blNext >= numwalls)
+        blNext = 0@SEMI@
+
+    for (int i = 0@SEMI@ blRotated && i < numwalls@SEMI@ ++i)
+    {
+        if ((wall[i].cstat & CSTAT_WALL_ROTATE_90) != CSTAT_WALL_ROTATE_90)"
 )
 
 # The heap instead of smmalloc: port/bl_alloc.h.
@@ -120,7 +192,7 @@ nb_patch(blood/src/config.cpp
         MAXCACHE1DSIZE = cachesize@SEMI@"
 ""
 "    MixRate = 48000@SEMI@"
-"    MixRate = 44100@SEMI@"
+"    MixRate = 22050@SEMI@"
 "    NumVoices = 64@SEMI@"
 "    NumVoices = 32@SEMI@"
 )
@@ -155,4 +227,75 @@ nb_patch(blood/src/_functio.h
 "   \"W\", \"Up\","
 "   \"S\", \"Kpad2\","
 "   \"S\", \"Down\","
+)
+
+# Division without tables: port/bl_div.h.
+nb_patch(build/include/pragmas.h
+"#define DIVTABLESIZE 16384"
+"#include \"bl_div.h\"
+#define DIVTABLESIZE 1"
+"    if ((d != lastd_s64) & !((uint64_t)d < DIVTABLESIZE))
+        divtable64[0] = libdivide_s64_gen((lastd_s64 = d))@SEMI@
+
+    return libdivide_s64_do(n, &divtable64[((uint64_t)d < DIVTABLESIZE) * d])@SEMI@"
+"    return bl_div64(n, d)@SEMI@"
+"    if ((d != lastd_s32) & !((uint32_t)d < DIVTABLESIZE))
+        divtable32[0] = libdivide_s32_gen((lastd_s32 = d))@SEMI@
+
+    return libdivide_s32_do(n, &divtable32[((uint32_t)d < DIVTABLESIZE) * d])@SEMI@"
+"    return bl_div32(n, d)@SEMI@"
+"    if ((d != lastd_s64_b) & !((uint64_t)d < DIVTABLESIZE))
+        bfdivtable64[0] = libdivide_s64_branchfree_gen((lastd_s64_b = d))@SEMI@
+
+    return libdivide_s64_branchfree_do(n, &bfdivtable64[((uint64_t)d < DIVTABLESIZE) * d])@SEMI@"
+"    return bl_div64(n, d)@SEMI@"
+"    if ((d != lastd_s32_b) & !((uint32_t)d < DIVTABLESIZE))
+        bfdivtable32[0] = libdivide_s32_branchfree_gen((lastd_s32_b = d))@SEMI@
+
+    return libdivide_s32_branchfree_do(n, &bfdivtable32[((uint32_t)d < DIVTABLESIZE) * d])@SEMI@"
+"    return bl_div32(n, d)@SEMI@"
+)
+
+# The tables of one number for each column and row go to internal RAM.
+nb_patch(build/src/baselayer.cpp
+"        ylookup = (intptr_t *)Xaligned_alloc(16, lastyidx * sizeof(intptr_t))@SEMI@"
+"        ylookup = (intptr_t *)bl_fast_realloc(NULL, lastyidx * sizeof(intptr_t))@SEMI@"
+)
+
+nb_patch(blood/src/menu.cpp
+"    ASS_SF2,
+}@SEMI@"
+"}@SEMI@"
+"    \".SF2 SYNTH\","
+""
+)
+
+# A sound is locked in the cache twice when it starts and unlocked once when
+# it ends: none would ever leave the cache.
+nb_patch(blood/src/sfx.cpp
+"        pData = (char*)gSoundRes.Lock(pBonkle->hSnd)@SEMI@
+        if (gStereo)
+        {
+            pBonkle->lChan = FX_PlayRaw(pData + lPhase, size - lPhase, lPitch, 0, lVol, lVol, 0, priority, fix16_one, (intptr_t)&pBonkle->lChan)@SEMI@"
+"        if (gStereo)
+        {
+            pBonkle->lChan = FX_PlayRaw(pData + lPhase, size - lPhase, lPitch, 0, lVol, lVol, 0, priority, fix16_one, (intptr_t)&pBonkle->lChan)@SEMI@"
+"        pData = (char*)gSoundRes.Lock(pBonkle->hSnd)@SEMI@
+        if (gStereo)
+        {
+            pBonkle->lChan = FX_PlayRaw(pData + lPhase, size - lPhase, lPitch, 0, lVol, lVol, 0, priority, fix16_one, (intptr_t)& pBonkle->lChan)@SEMI@"
+"        if (gStereo)
+        {
+            pBonkle->lChan = FX_PlayRaw(pData + lPhase, size - lPhase, lPitch, 0, lVol, lVol, 0, priority, fix16_one, (intptr_t)& pBonkle->lChan)@SEMI@"
+)
+
+# No CD track: the MIDI song instead of silence.
+nb_patch(blood/src/levels.cpp
+"    bool bReturn = !!sndPlaySong(buffer, true)@SEMI@"
+"    bool bReturn = !!sndPlaySong(buffer, true)@SEMI@
+    if (bReturn && CDAudioToggle && gEpisodeInfo[nEpisode].levelsInfo[nLevel].SongId > 0)
+    {
+        strncpy(buffer, gEpisodeInfo[nEpisode].levelsInfo[nLevel].Song, BMAX_PATH)@SEMI@
+        bReturn = !!sndPlaySong(buffer, true)@SEMI@
+    }"
 )

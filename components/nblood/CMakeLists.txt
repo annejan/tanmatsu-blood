@@ -11,8 +11,11 @@
 #  - build/src/loguru.cpp: port/bl_log.cpp
 #  - build/src/smmalloc*.cpp: port/bl_memory.cpp
 #  - audiolib/src/driver_sdl.cpp: port/bl_audio.cpp
+#  - audiolib/src/opl3.cpp: ../dbopl
+#  - audiolib/src/driver_sf2.cpp (sound fonts): port/bl_stubs.cpp
 #  - build/src/mmulti.cpp, communityapi.cpp: port/bl_stubs.cpp
-#  - OpenGL, Polymer, imgui, the map editor, network play, FLAC and XMP
+#  - OpenGL, Polymer, imgui, the map editor, network play. flac.cpp, vorbis.cpp
+#    and xmp.cpp are empty without their HAVE_ defines
 #  - the "modern map" extensions (nnext*, aicdud, aipatrol): 320 KB of code
 #    and 1.9 MB of memory for maps that the original game does not have
 
@@ -35,7 +38,7 @@ set(build_names
     timer vfs)
 set(build_c_names lz4 miniz miniz_tdef miniz_tinfl xxhash)
 set(audio_names
-    driver_adlib drivers formats fx_man gmtimbre midi mix mixst multivoc music opl3 pitch vorbis xa)
+    driver_adlib drivers flac formats fx_man gmtimbre midi mix mixst multivoc music pitch vorbis xa xmp)
 set(mact_names animlib control joystick keyboard scriplib)
 set(smacker_names BitReader FileStream HuffmanVLC LogError SmackerDecoder)
 
@@ -81,9 +84,17 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     # here. "@SEMI@" stands for a semicolon.
     function(nb_patch rel)
         file(READ ${NB_SRC}/${rel} text)
-        set(args ${ARGN})
-        while(args)
-            list(POP_FRONT args old new)
+        # By number: a list of the arguments would lose the empty ones.
+        math(EXPR odd "${ARGC} % 2")
+        if(NOT odd)
+            message(FATAL_ERROR "${rel}: an old text without a new one")
+        endif()
+        set(i 1)
+        while(i LESS ARGC)
+            set(old "${ARGV${i}}")
+            math(EXPR i "${i} + 1")
+            set(new "${ARGV${i}}")
+            math(EXPR i "${i} + 1")
             string(REPLACE "@SEMI@" ";" old "${old}")
             string(REPLACE "@SEMI@" ";" new "${new}")
             string(FIND "${text}" "${old}" first)
@@ -130,7 +141,7 @@ idf_component_register(
     INCLUDE_DIRS port
     PRIV_INCLUDE_DIRS ${nb_incs}
     PRIV_REQUIRES badge-bsp esp_timer esp_pm fatfs
-                  tpk_display tpk_audio tpk_sdlog tpk_crashlog tpk_badge_hid tpk_profiler
+                  tpk_display tpk_audio tpk_sdlog tpk_crashlog tpk_badge_hid tpk_profiler dbopl
     LDFRAGMENTS linker.lf
 )
 if(CMAKE_BUILD_EARLY_EXPANSION)
@@ -140,10 +151,12 @@ endif()
 set(PORT ${CMAKE_CURRENT_LIST_DIR}/port)
 set(engine_cpp_port port/bl_audio.cpp port/bl_game.cpp port/bl_layer.cpp port/bl_log.cpp port/bl_stubs.cpp port/bl_tanmatsu.cpp)
 
+set_property(SOURCE port/bl_audio.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${NB}/audiolib/src)
+
 # As upstream's Common.mak, for the parts that this build has. ESP-IDF turns
 # jump tables off for its own code that runs without the flash cache.
 set(nb_defs
-    B_LITTLE_ENDIAN=1 B_BIG_ENDIAN=0 NDEBUG NOASM NETCODE_DISABLE RENDERTYPESDL=1 SDL_TARGET=2 HAVE_VORBIS
+    B_LITTLE_ENDIAN=1 B_BIG_ENDIAN=0 NDEBUG NOASM NETCODE_DISABLE RENDERTYPESDL=1 SDL_TARGET=2
     app_main=blood_app_main)
 set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_DEFINITIONS ${nb_defs})
 set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_OPTIONS
@@ -154,6 +167,8 @@ set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_OPTION
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
     $<$<COMPILE_LANGUAGE:CXX>:-fno-threadsafe-statics>)
+# getpwuid(): port/bl_stubs.cpp.
+set_property(SOURCE ${NB}/build/src/compat.cpp APPEND PROPERTY COMPILE_OPTIONS -include pwd.h)
 # Upstream's code is not ours to fix: no warnings for it.
 set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_OPTIONS -w)
 set_property(SOURCE port/bl_input.c port/bl_files.c port/bl_memory.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)

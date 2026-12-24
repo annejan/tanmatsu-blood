@@ -26,10 +26,8 @@ distribute the engine, free of charge and through the internet only.
      in the credits;
    - the sound library (source/audiolib) and the control library
      (source/mact) are copyright (C) 1994-1996 Apogee Software, Ltd., the
-     JonoF and EDuke32 developers, and Nuke.YKT (the Nuked OPL3 emulator),
-     under the GNU General Public License, version 2, or version 2 or later;
-   - libvorbis and libogg (minivorbis.h) are copyright (c) 2002-2020
-     Xiph.org Foundation, under the BSD 3-clause licence;
+     JonoF and EDuke32 developers, and Nuke.YKT, under the GNU General
+     Public License, version 2, or version 2 or later;
    - the Smacker decoder (source/libsmackerdec) is copyright (C) 2011 Barry
      Duncan, with parts copyright (c) 2006 Konstantin Shishkov, under the GNU
      Lesser General Public License, version 2.1 or later;
@@ -53,7 +51,13 @@ distribute the engine, free of charge and through the internet only.
    Jan Brouwer and the authors its files name, under the MIT and BSD
    2-clause licences, with one file under the Unlicense or CC0 1.0.
 
-4. The build scaffold (Makefile, CMakeLists.txt) comes from
+4. The DOSBox OPL emulator (components/dbopl/dosbox) is copyright (C)
+   2002-2018 The DOSBox Team, under the GNU General Public License, version
+   2 or later. It is the copy of libADLMIDI, with two helper headers
+   (components/dbopl/common) copyright (c) 2017-2026 Vitaly Novichkov, under
+   the GNU Lesser General Public License, version 2.1 or later.
+
+5. The build scaffold (Makefile, CMakeLists.txt) comes from
    tanmatsu-template, copyright (c) 2024 Nicolai Electronics, under CC0 1.0.
 
 No game data is in this repository or in the app. Blood and its data are the

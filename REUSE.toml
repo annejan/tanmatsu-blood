@@ -35,7 +35,7 @@ SPDX-License-Identifier = "MIT"
 path = ["LICENSE", "metadata/LICENSE"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
-SPDX-License-Identifier = "GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-BUILD AND LGPL-2.1-or-later AND MIT AND BSD-2-Clause AND BSD-3-Clause AND Zlib AND CC0-1.0 AND (Unlicense OR CC0-1.0)"
+SPDX-License-Identifier = "GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-BUILD AND LGPL-2.1-or-later AND MIT AND BSD-2-Clause AND Zlib AND CC0-1.0 AND (Unlicense OR CC0-1.0)"
 
 # The icons are original art.
 [[annotations]]
@@ -50,6 +50,20 @@ path = "dependencies.lock"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Anne Jan Brouwer"
 SPDX-License-Identifier = "CC0-1.0"
+
+# The DOSBox OPL emulator, an unchanged copy from libADLMIDI
+# (https://github.com/Wohlstand/libADLMIDI) 117a2d7, src/chips/.
+[[annotations]]
+path = ["components/dbopl/dosbox/dbopl.cpp", "components/dbopl/dosbox/dbopl.h"]
+precedence = "override"
+SPDX-FileCopyrightText = "2002-2018 The DOSBox Team"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["components/dbopl/common/mutex.hpp", "components/dbopl/common/ptr.hpp"]
+precedence = "override"
+SPDX-FileCopyrightText = "2017-2026 Vitaly Novichkov (Wohlstand)"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
 
 # The submodules. Only the parts that go into the app binary are listed.
 
@@ -92,12 +106,6 @@ path = ["components/nblood/NBlood/source/audiolib/**", "components/nblood/NBlood
 precedence = "closest"
 SPDX-FileCopyrightText = ["1994-1996 Apogee Software, Ltd.", "Jonathon Fowler", "EDuke32 developers and contributors", "Nuke.YKT"]
 SPDX-License-Identifier = "GPL-2.0-only"
-
-[[annotations]]
-path = "components/nblood/NBlood/source/audiolib/src/minivorbis.h"
-precedence = "closest"
-SPDX-FileCopyrightText = ["2002-2020 Xiph.org Foundation", "2020 Eduardo Bart"]
-SPDX-License-Identifier = "BSD-3-Clause"
 
 [[annotations]]
 path = "components/nblood/NBlood/source/libsmackerdec/**"

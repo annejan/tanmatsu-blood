@@ -27,6 +27,9 @@ extern "C" {
 #define SDL_INIT_VIDEO          0x00000020u
 #define SDL_INIT_GAMECONTROLLER 0x00002000u
 
+typedef int32_t Sint32;
+typedef uint8_t Uint8;
+
 typedef struct SDL_Window SDL_Window;
 typedef union SDL_Event SDL_Event;
 

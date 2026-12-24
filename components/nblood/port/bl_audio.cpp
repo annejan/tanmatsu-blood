@@ -4,6 +4,9 @@
 // The sound driver under the engine's mixer, in place of
 // audiolib/src/driver_sdl.cpp and with its names (drivers.cpp). The audio
 // task of tpk_audio pulls 16-bit stereo blocks from the mixer, on core 1.
+//
+// The mixer runs at half the codec's rate: no sound of the game is above
+// 22050 Hz, and the MIDI music costs half as much. Each frame becomes two.
 
 #include "driver_sdl.h"
 
@@ -24,40 +27,50 @@ static char const TAG[] = "audio";
 char  SDLAudioDriverName[16];
 char* SDLAudioDriverNameEnv;
 
+static int16_t const* page;  // the rest of the block that plays now
+static int            page_frames;
+static int16_t        last[2];
+
 static char* buffer;
-static int   buffer_size, buffer_count, buffer_current, buffer_used;
+static int   buffer_size, buffer_count, buffer_current;
 static void (*mix)(void);
 
 static SemaphoreHandle_t lock;
 static bool              started, playing;
 static volatile uint32_t mix_us;
 
-static void fill(int16_t* samples, int frames)
+static void fill(int16_t* out, int frames)
 {
-    int   left = frames * 2 * (int)sizeof(int16_t);
-    char* out  = (char*)samples;
     xSemaphoreTakeRecursive(lock, portMAX_DELAY);
     if (!playing || buffer == nullptr || mix == nullptr)
     {
         xSemaphoreGiveRecursive(lock);
-        memset(out, 0, left);
+        memset(out, 0, (size_t)frames * 2 * sizeof(int16_t));
         return;
     }
     int64_t const t0 = esp_timer_get_time();
-    while (left > 0)
+    for (int left = frames / 2; left > 0;)
     {
-        if (buffer_used == buffer_size)
+        if (page_frames == 0)
         {
             mix();
-            buffer_used = 0;
             if (++buffer_current >= buffer_count)
                 buffer_current = 0;
+            page        = (int16_t const*)(buffer + buffer_current * buffer_size);
+            page_frames = buffer_size / (2 * (int)sizeof(int16_t));
         }
-        int const n = min(left, buffer_size - buffer_used);
-        memcpy(out, buffer + buffer_current * buffer_size + buffer_used, n);
-        out += n;
+        int const n = min(left, page_frames);
+        for (int i = 0; i < n; ++i, page += 2, out += 4)
+        {
+            out[0]  = (int16_t)((last[0] + page[0]) >> 1);
+            out[1]  = (int16_t)((last[1] + page[1]) >> 1);
+            out[2]  = page[0];
+            out[3]  = page[1];
+            last[0] = page[0];
+            last[1] = page[1];
+        }
         left -= n;
-        buffer_used += n;
+        page_frames -= n;
     }
     mix_us = mix_us + (uint32_t)(esp_timer_get_time() - t0);
     xSemaphoreGiveRecursive(lock);
@@ -85,8 +98,8 @@ char const* SDLDrv_PCM_GetDriverName(void) { return "tanmatsu"; }
 
 int SDLDrv_PCM_Init(int* mixrate, int* numchannels, void*)
 {
-    // The codec's rate is the mixer's rate, whatever the settings say.
-    *mixrate     = TPK_AUDIO_SAMPLE_RATE;
+    // Whatever the settings say.
+    *mixrate     = TPK_AUDIO_SAMPLE_RATE / 2;
     *numchannels = 2;
     if (lock == nullptr)
         lock = xSemaphoreCreateRecursiveMutex();
@@ -107,11 +120,12 @@ int SDLDrv_PCM_BeginPlayback(char* start, int size, int divisions, void (*callba
     buffer         = start;
     buffer_size    = size;
     buffer_count   = divisions;
-    buffer_current = 0;
-    buffer_used    = 0;
+    // The mixer has set its page to 1 and goes to the next one before it
+    // mixes (multivoc.cpp).
+    buffer_current = 1 % divisions;
+    page_frames    = 0;
     mix            = callback;
-    mix();
-    playing = true;
+    playing        = true;
     xSemaphoreGiveRecursive(lock);
     return 0;
 }
