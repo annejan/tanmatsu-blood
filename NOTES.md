@@ -6,6 +6,8 @@
   - Data on the card in `/blood`, from the Steam release's `DOS/C/BLOOD`.
   - The base game and Cryptic Passage, with a choice at the start when both are there.
   - Modern-map extensions off, network play off.
+- 2026-12-24: test on the badge without the human; the Amiga emulator and ink may leave AppFS (both done).
+- 2026-12-24: prepare the public repository and everything else, so that the app repository's pull request can follow the human's test. The tag and the pull request wait for that test.
 
 ## 2. Decisions
 

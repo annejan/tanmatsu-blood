@@ -5,7 +5,8 @@
 # `reuse lint` for this repository, with one exception. `reuse lint` skips
 # the submodules, so a licence that only submodule files use counts as
 # unused: the BUILD licence, GPL-2.0-only, LGPL-2.1-or-later, Zlib
-# (NBlood), Unlicense and BSD-2-Clause (port-kit). Their texts must
+# (NBlood), Unlicense and BSD-2-Clause (port-kit), and those of ESP-IDF and the
+# component registry (Apache-2.0, BSD-3-Clause). Their texts must
 # stay in LICENSES/, because they go into metadata/LICENSE with the app.
 # Everything else must be compliant.
 #   tools/reuse-check.sh
@@ -13,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-for l in LicenseRef-BUILD GPL-2.0-only LGPL-2.1-or-later BSD-2-Clause Zlib Unlicense; do
+for l in LicenseRef-BUILD GPL-2.0-only LGPL-2.1-or-later BSD-2-Clause Zlib Unlicense Apache-2.0 BSD-3-Clause; do
     test -f "LICENSES/$l.txt" || { echo "LICENSES/$l.txt is missing"; exit 1; }
 done
 
@@ -21,7 +22,7 @@ done
 report=$(reuse lint --json || true)
 printf '%s' "$report" | python3 -c '
 import json, sys
-SUBMODULE_ONLY = {"LicenseRef-BUILD", "GPL-2.0-only", "LGPL-2.1-or-later", "BSD-2-Clause", "Zlib", "Unlicense"}
+SUBMODULE_ONLY = {"LicenseRef-BUILD", "GPL-2.0-only", "LGPL-2.1-or-later", "BSD-2-Clause", "Zlib", "Unlicense", "Apache-2.0", "BSD-3-Clause"}
 report = json.load(sys.stdin)
 problems = {k: v for k, v in report["non_compliant"].items() if v}
 unused = set(problems.pop("unused_licenses", []))

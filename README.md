@@ -6,15 +6,22 @@ the EDuke32 version of the Build engine. NBlood is a git submodule and is not
 changed: the port is a platform layer next to it and a short list of patches
 that the build applies to copies.
 
-**Not playable yet: this is work in progress.**
+Blood and the add-on Cryptic Passage run at 37 to 60 frames a second at
+400x240, scaled to the whole screen. The slowest place so far is the graveyard
+of the first level; most of the rest is above 50. Music (MIDI or the tracks of the CD), sound, saved games and
+the demos work.
 
-Bring your own copy of the game. This repository and the app have no game
-data.
+Tested on the badge with scripted runs: the four demos, a new game in both
+games, saving and loading, and the way back to the launcher. Not tested: a USB
+mouse, keyboard or gamepad, the films, and most of the levels. Network play is
+not in this port.
+
+This repository and the app do not include game data. Bring your own copy.
 
 ## Game data
 
 You need the MS-DOS files of Blood 1.21, for example "Blood: One Unit Whole
-Blood" from Steam or GOG. In the Steam release they are in
+Blood" from Steam or GOG. Only the Steam release is tested. There they are in
 `Blood/DOS/C/BLOOD`. Put them in the folder `/blood` on the SD card:
 
 | Files | What for |
@@ -31,7 +38,8 @@ With the card in a card reader, `tools/copy-data.sh` copies them:
 tools/copy-data.sh --movies --music <the DOS files> <the card>/blood
 ```
 
-Saved games and settings go to the same folder.
+Saved games and settings go to the same folder. With the files of Cryptic
+Passage on the card, the app asks at the start which game to play.
 
 ## Controls
 
@@ -55,7 +63,8 @@ Saved games and settings go to the same folder.
 | Volume keys | Speaker volume |
 | Power button | Leave the game |
 
-A USB mouse, keyboard or gamepad on the USB-A port works too.
+A USB mouse, keyboard or gamepad on the USB-A port should work too, but that
+is not tested.
 
 ## Build
 
@@ -85,9 +94,38 @@ its serial port.
   for the display, the audio task, USB input, the SD log and the crash
   record.
 - The game draws 8-bit pictures of 400x240. The port converts them to RGB565
-  through the palette, and the PPA scales them to the panel.
+  through the palette on both cores, and the PPA scales them to the panel.
+  Options, Display, Video mode has other sizes: 320x200 is faster, and 800x480 is sharp but
+  runs at 12 to 24 frames a second.
+- `components/nblood/hot`: the 266 busiest functions run from PSRAM instead of
+  flash. With one other change, the slowest scene went from 31 to 36 frames a
+  second.
+- `components/nblood/port/bl_music.c` streams the CD tracks: a task decodes
+  three seconds ahead, so the card never holds up the sound.
+- `tools/host`: tests for a PC. `NOTES.md` has the decisions and measurements.
 
 ## Licence
 
-GPL-2.0-only for the game and the BUILD licence for the engine. See
-`LICENSE` for the parts.
+- The Build engine is copyright (c) 1993-1997 Ken Silverman, under his BUILD
+  licence. It permits distribution free of charge only: no commercial use.
+- The game code of NBlood is under the GNU General Public License, version 2.
+
+| Part | Licence |
+|---|---|
+| Build engine (`source/build` in the NBlood submodule) | BUILD licence (`LICENSES/LicenseRef-BUILD.txt`) |
+| Blood (`source/blood`) | GPL-2.0-only |
+| Sound and control libraries (`source/audiolib`, `source/mact`) | GPL-2.0-or-later |
+| Smacker decoder (`source/libsmackerdec`) | LGPL-2.1-or-later |
+| Tanmatsu port (`main/`, `components/nblood/`) | GPL-2.0-or-later; `port/bl_game.cpp` GPL-2.0-only |
+| DOSBox's OPL emulator (`components/dbopl`) | GPL-2.0-or-later, two headers LGPL-2.1-or-later |
+| stb_vorbis (`components/nblood/stb`) | MIT or public domain |
+| tanmatsu-port-kit (`port-kit`, `components/tpk_profiler`) | MIT and BSD-2-Clause, one file Unlicense or CC0-1.0 |
+| Build files from tanmatsu-template | CC0-1.0 |
+
+[LICENSE](LICENSE) names the authors and the libraries in the app, and
+`LICENSES/` has the texts. `tools/reuse-check.sh` checks this repository
+against the [REUSE](https://reuse.software/) specification.
+
+Blood is a trademark of its owner. This project is not affiliated with or
+endorsed by the owners of Blood, Monolith Productions, Ken Silverman or the
+NBlood developers.

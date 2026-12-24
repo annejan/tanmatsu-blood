@@ -1,6 +1,6 @@
 {
   "name": "Blood",
-  "description": "Blood (1997) on the NBlood engine. Bring your own data - copy BLOOD.RFF and SOUNDS.RFF and GUI.RFF and the TILES and DAT and INI and MAP files of the game to /blood on the SD card.",
+  "description": "Blood (1997) and its add-on Cryptic Passage on the NBlood engine. 37 to 60 frames a second. Bring your own data - copy the files of the MS-DOS game to /blood on the SD card. The README of the repository lists them.",
   "repository_url": "https://github.com/annejan/tanmatsu-blood",
   "categories": [
     "games"
@@ -12,7 +12,7 @@
     "64x64": "icon64.png"
   },
   "author": "NBlood by Nuke.YKT and the EDuke32 team - Tanmatsu port by Anne Jan Brouwer",
-  "license_type": "GPL-2.0-only AND BUILD licence AND MIT AND BSD-2-Clause",
+  "license_type": "GPL-2.0-only AND GPL-2.0-or-later AND LicenseRef-BUILD AND LGPL-2.1-or-later AND MIT AND BSD-2-Clause AND BSD-3-Clause AND Apache-2.0",
   "license_file": "LICENSE",
   "application": [
     {
