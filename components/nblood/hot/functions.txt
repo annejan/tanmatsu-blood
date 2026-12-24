@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: GPL-2.0-or-later
 # The functions that run from PSRAM, busiest first (tools/hot_functions.py; port/bl_hot.c).
 nblood _Z9vlineasm4iPc
 nblood _Z10mvlineasm4iPc
@@ -259,12 +261,9 @@ nblood _Z23UpdateGotSectorSectorFXv
 nblood _Z13setupdrawslabii
 nblood _ZN10EventQueue4KillEii
 nblood _ZN5CDemo11ProcessKeysEv
-nblood __wrap_lseek
 nblood _Z14setuptvlineasmii
 nblood _Z23viewDrawAimedPlayerNamev
 nblood _Z9GetOctantii
 nblood _Z11fxBloodBitsi
 nblood _ZN12CGameMenuMgr7ProcessEv
-nblood __wrap_read
 nblood _Z15SDLDrv_PCM_Lockv
-nblood known_missing

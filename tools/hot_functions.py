@@ -34,6 +34,10 @@ for name, address, owns in re.findall(r"^ \.text\.(\S+)\s+0x([0-9a-f]+)\s+0x[0-9
 
 
 def key(owns):
+    # ESP-IDF opens the console through the file calls of port/bl_files.c
+    # before the first constructor, so before the copy to PSRAM.
+    if owns.startswith("libnblood.a(bl_files."):
+        return None
     if owns.startswith("libnblood.a("):
         return "nblood"
     return "maths" if owns.startswith("libc.a(libm_") else None
@@ -73,6 +77,7 @@ for name, n in count.most_common():
     total += size[name]
     taken += n
 with open("components/nblood/hot/functions.txt", "w") as f:
+    f.write("# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer\n# SPDX-License-Identifier: GPL-2.0-or-later\n")
     f.write("# The functions that run from PSRAM, busiest first (tools/hot_functions.py; port/bl_hot.c).\n")
     for (k, base) in out:
         f.write(f"{k} {base}\n")
