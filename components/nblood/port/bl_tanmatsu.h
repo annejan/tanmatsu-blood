@@ -96,6 +96,21 @@ void bl_audio_stop(void);
 /// Microseconds in the mixer, music included, since the last call.
 uint32_t bl_audio_take_us(void);
 
+// bl_music.c: the CD tracks, streamed from the card
+
+void bl_music_init(void);
+/// Play an Ogg Vorbis file from the game's folder or from music/ in it, in
+/// place of the one that plays. False, and no change, when it cannot.
+bool bl_music_play(const char* name, bool loop);
+void bl_music_stop(void);
+/// 0 to 255.
+void bl_music_volume(int volume);
+/// Add the track to 16-bit stereo frames at the codec's rate: the audio task.
+void bl_music_mix(int16_t* out, int frames);
+/// Microseconds in the decoder and the card since the last call, what the
+/// ring holds, and how often it ran empty since the start.
+uint32_t bl_music_take_us(uint32_t* ready_ms, uint32_t* empty);
+
 // bl_autorun.cpp: a test run with nobody at the badge, not in releases
 
 /// Reads the script and starts its clock. False: there is none.

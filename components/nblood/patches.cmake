@@ -314,12 +314,52 @@ nb_patch(blood/src/levels.cpp
     pLevelInfo->showEndScr = pIni->GetKeyBool(pzSection, \"ShowEndingScreen\", 1)@SEMI@"
 )
 nb_patch(blood/src/sound.cpp
-# There is no Ogg decoder: do not read the whole file first.
+# The CD tracks are streamed from the card by the port (port/bl_music.c).
+"#include \"sound.h\""
+"#include \"sound.h\"
+#include \"bl_tanmatsu.h\""
 "    int32_t fp = S_OpenAudio(songName, 0, 1)@SEMI@"
 "    char const *const pzExt = Bstrrchr(songName, '.')@SEMI@
     if (pzExt && !Bstrcasecmp(pzExt, \".ogg\"))
-        return 2@SEMI@
+    {
+        if (!bl_music_play(songName, bLoop))
+            return 2@SEMI@
+        bl_music_volume(MusicVolume)@SEMI@
+        if (bWaveMusic && nWaveMusicHandle >= 0)
+            FX_StopSound(nWaveMusicHandle)@SEMI@
+        nWaveMusicHandle = -1@SEMI@
+        bWaveMusic = false@SEMI@
+        MUSIC_StopSong()@SEMI@
+        ALIGNED_FREE_AND_NULL(pSongPtr)@SEMI@
+        nSongSize = 0@SEMI@
+        return 0@SEMI@
+    }
     int32_t fp = S_OpenAudio(songName, 0, 1)@SEMI@"
+"        MUSIC_SetVolume(MusicVolume)@SEMI@
+        int32_t retval"
+"        MUSIC_SetVolume(MusicVolume)@SEMI@
+        bl_music_stop()@SEMI@
+        int32_t retval"
+"    if (!Bmemcmp(pNewSongPtr, \"MThd\", 4))"
+"    bl_music_stop()@SEMI@
+    if (!Bmemcmp(pNewSongPtr, \"MThd\", 4))"
+"    // MUSIC_SetVolume(0)@SEMI@
+    MUSIC_StopSong()@SEMI@"
+"    bl_music_stop()@SEMI@
+    // MUSIC_SetVolume(0)@SEMI@
+    MUSIC_StopSong()@SEMI@"
+"    MUSIC_SetVolume(nVolume)@SEMI@"
+"    bl_music_volume(nVolume)@SEMI@
+    MUSIC_SetVolume(nVolume)@SEMI@"
+"    MUSIC_StopSong()@SEMI@
+
+    ALIGNED_FREE_AND_NULL(pSongPtr)@SEMI@
+    nSongSize = 0@SEMI@"
+"    bl_music_stop()@SEMI@
+    MUSIC_StopSong()@SEMI@
+
+    ALIGNED_FREE_AND_NULL(pSongPtr)@SEMI@
+    nSongSize = 0@SEMI@"
 # The driver is always stereo.
 "    nStatus = FX_Init(NumVoices, NumChannels, MixRate, initdata)@SEMI@"
 "    nStatus = FX_Init(NumVoices, 2, MixRate, initdata)@SEMI@"

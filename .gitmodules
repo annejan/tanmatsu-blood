@@ -5,3 +5,7 @@
 	path = components/nblood/NBlood
 	url = https://github.com/nukeykt/NBlood
 	shallow = true
+[submodule "components/nblood/stb"]
+	path = components/nblood/stb
+	url = https://github.com/nothings/stb.git
+	shallow = true

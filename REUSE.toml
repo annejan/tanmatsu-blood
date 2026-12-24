@@ -4,7 +4,7 @@ version = 1
 # their own SPDX headers; this file covers the rest.
 #
 # `reuse lint` checks this repository (tools/reuse-check.sh). The submodules
-# (components/nblood/NBlood and port-kit) are other
+# (components/nblood/NBlood, components/nblood/stb and port-kit) are other
 # repositories, with their own licence files. `reuse lint` skips them. The
 # entries for them below say which licence the parts in the app binary have.
 #

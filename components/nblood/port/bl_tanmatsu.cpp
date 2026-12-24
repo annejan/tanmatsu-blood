@@ -113,14 +113,17 @@ static void heartbeat(void*)
         uint32_t reads, bytes, read_us;
         bl_files_take_stats(&reads, &bytes, &read_us);
         uint32_t const span = (uint32_t)((now - last) / 1000);
+        uint32_t       music_ready, music_empty;
+        uint32_t const music_us = bl_music_take_us(&music_ready, &music_empty);
         // This one reads all of the stack that was never used, from PSRAM.
         if (beat++ % 16 == 0 && game_task != nullptr)
             stack_left = (unsigned)uxTaskGetStackHighWaterMark(game_task);
         ESP_LOGI(TAG,
-                 "alive: %u pictures shown in %u ms; mixer %u us a second; card %u reads, %u K, %u ms; internal %u free, "
+                 "alive: %u pictures shown in %u ms; mixer %u us a second; music %u us a second, %u ms ready, %u times empty; card %u reads, %u K, %u ms; internal %u free, "
                  "PSRAM %u free, stack %u left",
                  (unsigned)(shown.presented - last_shown), (unsigned)span,
-                 (unsigned)((uint64_t)bl_audio_take_us() * 1000 / span), (unsigned)reads, (unsigned)(bytes / 1024),
+                 (unsigned)((uint64_t)bl_audio_take_us() * 1000 / span),
+                 (unsigned)((uint64_t)music_us * 1000 / span), (unsigned)music_ready, (unsigned)music_empty, (unsigned)reads, (unsigned)(bytes / 1024),
                  (unsigned)(read_us / 1000), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                  stack_left);

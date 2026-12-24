@@ -65,6 +65,7 @@ set(port_srcs
     port/bl_layer.cpp
     port/bl_log.cpp
     port/bl_memory.cpp
+    port/bl_music.c
     port/bl_stubs.cpp
     port/bl_tanmatsu.cpp
 )
@@ -174,7 +175,7 @@ set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_OPTION
 set_property(SOURCE ${NB}/build/src/compat.cpp APPEND PROPERTY COMPILE_OPTIONS -include pwd.h)
 # Upstream's code is not ours to fix: no warnings for it.
 set_property(SOURCE ${nb_srcs} ${engine_cpp_port} APPEND PROPERTY COMPILE_OPTIONS -w)
-set_property(SOURCE port/bl_input.c port/bl_files.c port/bl_memory.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
+set_property(SOURCE port/bl_input.c port/bl_files.c port/bl_memory.cpp port/bl_music.c APPEND PROPERTY COMPILE_OPTIONS -O2)
 
 # Names without a slash, missing files and reads: port/bl_files.c. exit():
 # port/bl_tanmatsu.cpp.

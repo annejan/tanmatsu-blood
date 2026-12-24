@@ -72,6 +72,7 @@ static void fill(int16_t* out, int frames)
         left -= n;
         page_frames -= n;
     }
+    bl_music_mix(out - 2 * frames, frames);
     mix_us = mix_us + (uint32_t)(esp_timer_get_time() - t0);
     xSemaphoreGiveRecursive(lock);
 }
@@ -103,6 +104,7 @@ int SDLDrv_PCM_Init(int* mixrate, int* numchannels, void*)
     *numchannels = 2;
     if (lock == nullptr)
         lock = xSemaphoreCreateRecursiveMutex();
+    bl_music_init();
     if (!started)
     {
         esp_err_t const res = tpk_audio_start(fill);
