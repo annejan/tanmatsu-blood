@@ -8,6 +8,8 @@
 # with BLOOD000.DEM to BLOOD003.DEM. With PURGE=1 the resource cache is told
 # that memory is full at every second request.
 #   tools/host/demotest.sh <work folder> <game data> [width height]
+# Give a work folder on disk, such as build/host: it takes 300 MB, and /tmp
+# is in RAM.
 #
 # On 2026-12-24: 11,708 of 12,000 pictures the same at 320x200. The others
 # differ in a few pixels of voxels far away (DISTRECIPSIZ).
