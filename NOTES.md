@@ -39,10 +39,11 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 1. 2026-12-24, first boot, an unattended run of 2 minutes (412880c): first picture 4.8 s after the boot; menu, E1M1, walking, turning and shooting work; 52 to 53 fps at 400x240 in the level, 57.6 in a menu; mixer with MIDI 0.15 to 0.2 s a second of core 1; 14.8 MB of PSRAM and 115 KB of internal RAM free; the game's stack used 24 KB of 256. Crash at the quit: `fflush(NULL)`.
 
 2. 2026-12-24, 0d6bd8d, unattended: clean quit; save 0.6 s and quick load 0.4 s as the longest picture; 52 to 60 fps in E1M1 (60 is the engine's limit).
-3. Same build, the four demos in 4 minutes: no crash; mean 45.7 fps over 59 blocks of 4 s, lowest 30.1 (the graveyard of E1M1, 0:35 to 1:05); mixer at most 0.31 s a second; at least 13.3 MB of PSRAM free. No human has seen the panel or heard the speaker yet: the pictures are the engine's own, from the card, and the host's camera did not see the badge.
+3. Same build, the four demos in 4 minutes: no crash; mean 45.7 fps over 59 blocks of 4 s, lowest 30.1 (the graveyard of E1M1, 0:35 to 1:05); mixer at most 0.31 s a second; at least 10.7 MB of PSRAM free (an earlier version of this note said 13.3). No human has seen the panel or heard the speaker yet: the pictures are the engine's own, from the card, and the host's camera did not see the badge.
 4. 2026-12-24, 2876751, the graveyard for 72 s: the 16-bit picture on both cores takes 1.85 ms instead of 2.67. The lowest block goes from 30.1 to 30.8 fps. Voxels (the gravestones) are 14% of the time.
 5. 91311de, does not start: an illegal instruction before `app_main` (see the lesson on PSRAM code). The crash guard brought the launcher back.
 6. dcd8786, the graveyard again: the 266 busiest functions run from PSRAM, and a demo no longer yields once a picture. Lowest block 36.4 fps, most of the graveyard 37 to 45, 60 in the lighter parts. Clean quit. The two changes were not measured apart.
+7. dcd8786, the four demos in 4 minutes, as run 3: mean 54.2 fps instead of 45.7, lowest block 36.3 instead of 30.1; 10 of 59 blocks under 45 fps instead of 23. Mixer at most 0.32 s a second; at least 10.4 MB of PSRAM and 110 KB of internal RAM free. Clean quit. This build is also the copy in `/sd/apps/com.annejan.blood`.
 
 Files of these runs: `build/runs/` (not in git).
 
