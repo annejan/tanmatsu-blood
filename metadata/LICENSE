@@ -57,7 +57,11 @@ distribute the engine, free of charge and through the internet only.
    (components/dbopl/common) copyright (c) 2017-2026 Vitaly Novichkov, under
    the GNU Lesser General Public License, version 2.1 or later.
 
-5. The build scaffold (Makefile, CMakeLists.txt) comes from
+5. stb_vorbis (components/nblood/stb, a git submodule), the decoder of the CD
+   music, is by Sean Barrett, in the public domain or under the MIT licence:
+   copyright (c) 2017 Sean Barrett.
+
+6. The build scaffold (Makefile, CMakeLists.txt) comes from
    tanmatsu-template, copyright (c) 2024 Nicolai Electronics, under CC0 1.0.
 
 No game data is in this repository or in the app. Blood and its data are the
