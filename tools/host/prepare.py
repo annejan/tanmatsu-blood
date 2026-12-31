@@ -22,6 +22,7 @@ gen = P + '/build/tanmatsu/esp-idf/nblood/source'
 files=re.findall(r'nb_patch\((\S+)',open(P+'/components/nblood/patches.cmake').read())
 for f in sorted(set(files)): shutil.copy(f'{gen}/{f}',f'{new}/{f}')
 shutil.copy(P+'/components/nblood/port/bl_alloc.h',new+'/build/include/'); shutil.copy(P+'/components/nblood/port/bl_div.h',new+'/build/include/')
+shutil.copy(P+'/components/nblood/port/bl_tanmatsu.h',new+'/build/include/')
 open(new+'/build/src/smmalloc.cpp','w').write('''
 #include <stdlib.h>
 #include <time.h>
@@ -36,6 +37,9 @@ void* bl_resource_alloc(int n,bool last){ static unsigned c; if(!last && getenv(
 const char* bl_art_name(int,const char*n){ return n; }
 uint32_t bl_menu_looks, bl_pad_looks;
 void bl_forget_presses(void) {}
+bool bl_music_play(const char*,bool){ return false; }
+void bl_music_stop(void) {}
+void bl_music_volume(int) {}
 }
 ''')
 for f in ('smmalloc_generic','smmalloc_tls'): open(f'{new}/build/src/{f}.cpp','w').write('')

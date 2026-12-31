@@ -13,6 +13,7 @@
 #
 # On 2026-12-24: 11,708 of 12,000 pictures the same at 320x200. The others
 # differ in a few pixels of voxels far away (DISTRECIPSIZ).
+# The same number on 2026-12-31, for 0.1.1.
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)

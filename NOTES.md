@@ -26,6 +26,9 @@
 | Video | 400x240 by default (twice as large on the panel), and 320x200, 640x384, 800x480 | The 8-bit frame of 96,000 bytes fits in internal RAM |
 | Memory | Engine `.bss`, stack, heap: PSRAM. Tile cache 8 MB | smmalloc wanted 16 MB, the tile cache 96 MB, the sounds of a level 27.7 MB. The limits in `patches.cmake` bring `.bss` from 16 MB to 4.6 MB. They fix the format of saved games: do not change them after the first release |
 | Sounds | Loaded when heard; the resource cache frees its oldest entries below 1.5 MB free | `gSoundRes.PrecacheSounds()` reads all of SOUNDS.RFF |
+| Volume | The launcher's at the start (`port/bl_volume.c`). One set with the volume keys goes to `/sd/blood/volume.txt` and wins | 0.1.0 always started at 100 and saved none |
+| Presses | One reader: the input task, 100 times a second, through the kit's `badge_hid_look()`. It keeps 16 changes. `port/bl_presses.cpp` hands them to the engine: in play at once, elsewhere the next one when the engine looked | The menu compares the gamepad with one button exactly, once a picture: two presses in one slow picture were both lost. It also throws away the keys behind the one that it takes |
+| Standstill | 60 s without progress, then a restart to the launcher and `/sd/blood/crash.txt` | Progress is each event pump, picture and file read. The music's own reads do not count |
 | Input | The left space bar is Right Ctrl (fire), the right one X (second fire), the middle one Space | The engine's default keys fire with Right Ctrl only |
 | Tasks | Game on core 0, priority 5; sound, picture and input on core 1 | As the other ports |
 
@@ -54,6 +57,10 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 12. Same build at 320x200, demo 1: 43 to 60 fps.
 13. The release build of 0.1.0's code from GitHub Actions (run 51632894673, commit of `main` before the tag; 1,554,336 bytes, 24 pages): starts, and draws 308 pictures in 5.2 s in the first demo (`numframes`, read over JTAG). Installed in AppFS and as the card copy, for the human's test. The panic path of the release build was not tried.
 
+14. 2026-12-31, version 0.1.1 (port kit 0.4.0), on a PC only, not on the badge yet. The release build is 1,562,080 bytes, 24 pages: 7,744 bytes more than 0.1.0. It uses 784 bytes more of internal RAM at the start (`_heap_start_high`), before the few bytes more for each task of `CONFIG_FREERTOS_USE_TRACE_FACILITY`. 190,848 bytes to spare for the DMA pool of 64 KB. `tools/host/input/run.sh`: 35 of 35 presses and 8 of 8 volumes right. `tools/host/music/run.sh`: no gap, no leak, no race, the largest difference with ffmpeg is 2. `tools/host/demotest.sh`: 292 of 12,000 pictures differ from upstream, as with 0.1.0.
+
+The game's own mix on a PC (upstream NBlood, the demos, 200 s, MIDI music, volumes of a first start): -11.2 LUFS, -13.5 dBFS on average, half of the seconds above -16.0 dBFS, and peaks at full scale. That is loud. At the launcher's 70 the badge plays it 26.8 dB softer than 0.1.0 did at 100 (0.8925 dB for each percent).
+
 The films (16 files, 82 MB) went to the card in a card reader: 16 s to write, and every file read back the same. 
 The human's playtest of build 13 with the films (2026-12-24): the logos play, "not fullscreen"; the start screen and the game start; the intro film has the full height; "Playing with mouse and keyboard is awesome", sound and picture all good. The logos are as in the original: the Monolith film has black bars of its own (320x144 of 320x200), and the GT film is 320x320, which the engine shows 1:1 in 640x480 as DOS Blood did.
 
@@ -61,13 +68,17 @@ Files of these runs: `build/runs/` (not in git).
 
 Before that, not on the badge: the first build that links. 1666K, so 27 pages of AppFS, with 17 free. Install on the SD card (`make install-sd`): the launcher then makes the room itself.
 
-`tools/host/demotest.sh` compares every picture of the demos between upstream and the patched files. Its steps were run by hand on 2026-12-24 (11,708 of 12,000 the same, the others differ in a few far voxel pixels); the script as a whole was not run yet.
+`tools/host/demotest.sh` compares every picture of the demos between upstream and the patched files. Its steps were run by hand on 2026-12-24 (11,708 of 12,000 the same, the others differ in a few far voxel pixels); The whole script ran on 2026-12-31 with 0.1.1: again 292 pictures of 12,000 differ.
 
 After the review's fixes, also on a PC (2026-12-24): the same pictures in the demos as before the fixes; the delirium view forced on, with AddressSanitizer in the renderer, overran `lookups` before the fix and not after it, at 400x240 and 320x200; save, load, save, load and 600 more ticks at four places in the demos, without a memory error. A saved game is 300 to 490 KB.
 
 ## Release 0.1.0
 
 2026-12-24: tag `v0.1.0` (a2446db), CI run 51666829952, the binary's sha256 begins with 9687cbc7. It differs from the build that the human played in version, build time and checksums only (77 bytes), and was started once on the badge: it draws pictures. The app repository's pull request is https://github.com/Nicolai-Electronics/app-repository/pull/358 (merged and deployed the same day).
+
+## Version 0.1.1
+
+Prepared on 2026-12-31: port kit 0.4.0, the launcher's volume, short presses, the stall detector in the release build. CHANGELOG.md has the list. Not released and not run on the badge yet.
 
 ## Lessons for the skill
 
@@ -88,3 +99,7 @@ After the review's fixes, also on a PC (2026-12-24): the same pictures in the de
 - The PSRAM code method in a Build engine: 273 KB, 266 functions, 30.8 to 36.4 fps in the slowest scene (one run each, together with one yield a picture less). Source: runs 4 and 6. Badge: yes. Belongs: scaffold/toolchain.md; symptoms/6-slow.md.
 - A code range outside flash (PSRAM functions) is missing from tpk_profiler's backtraces and from tpk_crashlog's stall report: both keep only words from 0x40000000 to 0x44000000. The kit takes a range from the app for both since 0.4.0 (`tpk_profiler_code_range()`, `tpk_crashlog_code_range()`), and `CONFIG_TPK_CRASHLOG_STALL_PSRAM_CODE` is off here again: it also let pointers to `.bss` in. Source: review of 2026-12-24; run 7 against run 4 (the waits named the wrong function). Badge: yes for the profiler. Belongs: tanmatsu-port-kit; diagnostics.md.
 - FatFs keeps a read error in the open file, so a stream must close and open its file again: a failed read ended a track for the whole level. Source: ESP-IDF `ff.c` ABORT and f_lseek; `tools/host/music/run.sh` with every 9th read failing. Badge: no. Belongs: audio.md; storage-memory.md.
+- `badge_hid_get_state()` takes the changes away from `badge_hid_look()` since the port kit's 0.3.1: a port whose task looks and whose game thread also reads the mouse's movement must read that with `badge_hid_take_state(&st, false, false)`. Source: port-kit `badge_hid_host.c`; `port/bl_input.c`. Badge: no. Belongs: input.
+- A menu that compares the gamepad's buttons with one button exactly (NBlood) loses both presses when two reach it in one picture. Hand out one change for each look, and count the looks in the engine's own read function. Source: `gamemenu.cpp` CGameMenuMgr::Process(), `port/bl_presses.cpp`. Badge: no. Belongs: symptoms, input.
+- A button that chose on the page before the game is still down when the game starts: hide what is down at the start until it is let go. Source: `port/bl_input.c` first_look(). Badge: no. Belongs: input.
+- A PC test that copies the patched files breaks when a later patch needs a new function of the port, and nobody sees it until it runs again: run every PC test before each release. Source: `tools/host/prepare.py`, broken by the CD music. Badge: no. Belongs: testing.
