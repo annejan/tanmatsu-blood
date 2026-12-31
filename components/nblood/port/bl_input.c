@@ -7,6 +7,10 @@
 // level load would lose some, and a lost release is a key that stays down.
 // A task moves them into a larger queue.
 //
+// The same task reads the gamepad and the mouse's buttons, 100 times a second,
+// and keeps every change until the game takes it: a press that begins and ends
+// while the game draws or loads is not lost.
+//
 // The badge has no F7 to F12, Page Up and Down, Home, End, Delete, Insert,
 // Pause, Caps Lock and Scroll Lock: Fn with another key sends them.
 
@@ -21,14 +25,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "tpk_audio.h"
 
 static const char TAG[] = "input";
 
 #define QUEUE_LENGTH 256
 
 static QueueHandle_t bsp_queue, events;
-static TaskHandle_t  drain_task, usb_task;
+static TaskHandle_t  drain_task;
+static bool          usb_wanted;  // the USB host runs, or starts in a moment
 static volatile bool stopping;
 static volatile bool overflowed;
 
@@ -156,12 +160,12 @@ static void handle_navigation(const bsp_input_event_args_navigation_t* nav)
             break;
         case BSP_INPUT_NAVIGATION_KEY_VOLUME_UP:
             if (nav->state) {
-                tpk_audio_set_volume(tpk_audio_get_volume() + 5);
+                bl_volume_step(5);
             }
             break;
         case BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN:
             if (nav->state) {
-                tpk_audio_set_volume(tpk_audio_get_volume() - 5);
+                bl_volume_step(-5);
             }
             break;
         default:
@@ -169,62 +173,192 @@ static void handle_navigation(const bsp_input_event_args_navigation_t* nav)
     }
 }
 
-// The gamepad
+// The buttons of a gamepad or a mouse: each change waits here until the game
+// takes it.
 
-static portMUX_TYPE  pad_lock = portMUX_INITIALIZER_UNLOCKED;
-static volatile bool pad_seen;
-static bl_pad_t      pad_now;
+#define CHANGES 16
+
+typedef struct {
+    uint32_t newest;  // what is down now
+    uint32_t given;   // what the game was told
+    uint32_t hidden;  // down since before the game looked: not a press, until it is let go
+    uint32_t wait[CHANGES];
+    int      first, count;
+} changes_t;
+
+static portMUX_TYPE  lock = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool pad_seen, mouse_seen;
+static changes_t     pad_changes, mouse_changes;
+static int32_t       pad_axis[6];
+
+static void changes_add(changes_t* c, uint32_t down)
+{
+    c->hidden &= down;
+    down &= ~c->hidden;
+    if (down == c->newest) {
+        return;
+    }
+    c->newest = down;
+    // Full: the last place gets the newest, so in the end the game knows what is down.
+    const int at                    = c->count < CHANGES ? c->count++ : CHANGES - 1;
+    c->wait[(c->first + at) % CHANGES] = down;
+}
+
+static bool changes_take(changes_t* c, bl_take_t take, uint32_t* down, uint32_t* pressed)
+{
+    const bool some = take != BL_TAKE_NONE && c->count > 0;
+    *pressed        = 0;
+    while (take != BL_TAKE_NONE && c->count > 0) {
+        const uint32_t next = c->wait[c->first];
+        c->first            = (c->first + 1) % CHANGES;
+        c->count--;
+        *pressed |= next & ~c->given;
+        c->given = next;
+        if (take == BL_TAKE_NEXT) {
+            break;
+        }
+    }
+    *down = c->given;
+    return some;
+}
+
+static void changes_forget(changes_t* c)
+{
+    c->count = 0;
+    c->given = c->newest;
+}
+
+// The gamepad. In a test build the script has one too (bl_autorun.cpp).
+
+#ifndef BLOOD_RELEASE
+static volatile bool     script_pad;
+static volatile uint32_t script_buttons;
+
+void bl_pad_inject(uint32_t buttons)
+{
+    script_buttons = buttons;
+    script_pad     = true;
+}
+#endif
 
 // A trigger is a switch for the engine: its default settings have no dead
 // zone for these two axes (_functio.h), so any other value than 0 fires.
 #define TRIGGER_ON 64
 
-static void sample_pad(void)
+// The left stick as a direction pad, for the menus: on past half way, off
+// again nearer to the middle.
+static uint32_t stick_directions(const int32_t* axis, uint32_t before)
 {
-    static uint32_t   last_sequence;
-    badge_hid_state_t st;
-    badge_hid_get_state(&st);
-    if (st.sequence == last_sequence) {
-        return;
+    const int32_t way[4] = {-axis[1], axis[1], -axis[0], axis[0]};  // up, down, left, right
+    uint32_t      on     = 0;
+    for (int i = 0; i < 4; i++) {
+        const uint32_t bit = 1u << (BL_PAD_STICK_UP + i);
+        on |= way[i] > (before & bit ? 10000 : 16000) ? bit : 0;
     }
-    last_sequence = st.sequence;
+    return on;
+}
 
-    bl_pad_t now = {0};
-    // Not st.device_connected: it goes when any one of the devices goes.
-    if (st.gamepad_seen && st.gamepad.valid) {
-        const gamepad_report_t* g = &st.gamepad;
-        now.axis[0]               = (g->lx - 128) * 256;
-        now.axis[1]               = (g->ly - 128) * 256;
-        now.axis[2]               = (g->rx - 128) * 256;
-        now.axis[3]               = (g->ry - 128) * 256;
-        now.axis[4]               = g->lt >= TRIGGER_ON || g->buttons.l2 ? 32767 : 0;
-        now.axis[5]               = g->rt >= TRIGGER_ON || g->buttons.r2 ? 32767 : 0;
+// What is down on the gamepad, in SDL's order with the stick's directions
+// behind it. `st` comes from badge_hid_look().
+static uint32_t pad_buttons(const badge_hid_state_t* st, int32_t* axis)
+{
+    static uint32_t stick;
+    uint32_t        buttons = 0;
+    memset(axis, 0, 6 * sizeof(axis[0]));
+    // Not st->device_connected: it goes when any one of the devices goes.
+    if (st->gamepad_seen && st->gamepad.valid) {
+        const gamepad_report_t* g = &st->gamepad;
+        axis[0]                   = (g->lx - 128) * 256;
+        axis[1]                   = (g->ly - 128) * 256;
+        axis[2]                   = (g->rx - 128) * 256;
+        axis[3]                   = (g->ry - 128) * 256;
+        axis[4]                   = g->lt >= TRIGGER_ON || g->buttons.l2 ? 32767 : 0;
+        axis[5]                   = g->rt >= TRIGGER_ON || g->buttons.r2 ? 32767 : 0;
         const bool on[]           = {g->buttons.a,      g->buttons.b,    g->buttons.x,     g->buttons.y,  g->buttons.select,
                                      g->buttons.home,   g->buttons.start, g->buttons.l3,   g->buttons.r3, g->buttons.l1,
                                      g->buttons.r1,     g->dpad_up,      g->dpad_down,     g->dpad_left,  g->dpad_right};
         for (size_t i = 0; i < sizeof(on) / sizeof(on[0]); i++) {
-            now.buttons |= on[i] ? 1u << i : 0;
+            buttons |= on[i] ? 1u << i : 0;
         }
-    } else if (!pad_seen) {
-        return;
     }
-    taskENTER_CRITICAL(&pad_lock);
-    now.pressed = pad_now.pressed | (now.buttons & ~pad_now.buttons);
-    pad_now     = now;
-    pad_seen    = true;
-    taskEXIT_CRITICAL(&pad_lock);
+#ifndef BLOOD_RELEASE
+    if (script_pad) {
+        buttons |= script_buttons;
+    }
+#endif
+    stick = stick_directions(axis, stick);
+    return buttons | stick;
 }
 
-bool bl_pad_poll(bl_pad_t* pad)
+static bool pad_there(const badge_hid_state_t* st)
+{
+#ifndef BLOOD_RELEASE
+    if (script_pad) {
+        return true;
+    }
+#endif
+    return st->gamepad_seen && st->gamepad.valid;
+}
+
+static void sample(void)
+{
+    badge_hid_state_t st;
+    badge_hid_look(&st);  // the changes of the gamepad one by one, none lost
+    int32_t        axis[6];
+    const uint32_t buttons = pad_buttons(&st, axis);
+    const bool     there   = pad_there(&st);
+    const uint32_t now     = st.mouse.buttons.val & 0x1f;
+    const uint32_t clicked = st.mouse_pressed & 0x1f;
+
+    taskENTER_CRITICAL(&lock);
+    // What is down when a gamepad comes is no press. One that was unplugged
+    // reads as let go.
+    if (there && !pad_seen) {
+        pad_changes.hidden = buttons;
+    }
+    if (there || pad_seen) {
+        memcpy(pad_axis, axis, sizeof(axis));
+        changes_add(&pad_changes, buttons);
+        pad_seen = true;
+    }
+    if (st.mouse_seen) {
+        // A click, or a release and a new click, between two looks
+        const uint32_t before = mouse_changes.newest | mouse_changes.hidden;
+        changes_add(&mouse_changes, (before | (clicked & ~now)) & ~(clicked & now & before));
+        changes_add(&mouse_changes, now);
+        mouse_seen = true;
+    }
+    taskEXIT_CRITICAL(&lock);
+}
+
+// What is down when the game starts was meant for the page before it.
+static void first_look(void)
+{
+    badge_hid_state_t st;
+    int32_t           axis[6];
+    badge_hid_look(&st);
+    pad_changes.hidden   = pad_there(&st) ? pad_buttons(&st, axis) : 0;
+    mouse_changes.hidden = st.mouse_seen ? st.mouse.buttons.val & 0x1f : 0;
+}
+
+bool bl_pad_poll(bl_pad_t* pad, bl_take_t take)
 {
     if (!pad_seen) {
         return false;
     }
-    taskENTER_CRITICAL(&pad_lock);
-    *pad            = pad_now;
-    pad_now.pressed = 0;
-    taskEXIT_CRITICAL(&pad_lock);
+    taskENTER_CRITICAL(&lock);
+    memcpy(pad->axis, pad_axis, sizeof(pad_axis));
+    pad->changed = changes_take(&pad_changes, take, &pad->buttons, &pad->pressed);
+    taskEXIT_CRITICAL(&lock);
     return true;
+}
+
+uint32_t bl_pad_look(void)
+{
+    badge_hid_state_t st;
+    int32_t           axis[6];
+    badge_hid_look(&st);
+    return pad_there(&st) ? pad_buttons(&st, axis) : 0;
 }
 
 // The mouse
@@ -234,7 +368,7 @@ bool bl_mouse_move(int* dx, int* dy)
     static int     last_x, last_y;
     static int64_t last_call;
     badge_hid_state_t st;
-    badge_hid_get_state(&st);
+    badge_hid_take_state(&st, false, false);  // takes nothing away from sample()
     if (!st.mouse_seen) {
         return false;
     }
@@ -251,19 +385,33 @@ bool bl_mouse_move(int* dx, int* dy)
     return *dx != 0 || *dy != 0;
 }
 
-bool bl_mouse_buttons(uint8_t* buttons, uint8_t* clicked, int* wheel)
+bool bl_mouse_buttons(uint32_t* buttons, uint32_t* clicked, bl_take_t take)
+{
+    if (!mouse_seen) {
+        return false;
+    }
+    taskENTER_CRITICAL(&lock);
+    changes_take(&mouse_changes, take, buttons, clicked);
+    taskEXIT_CRITICAL(&lock);
+    return true;
+}
+
+int bl_mouse_wheel(void)
 {
     static int        last_scroll;
     badge_hid_state_t st;
-    badge_hid_take_state(&st, true, false);
-    if (!st.mouse_seen) {
-        return false;
-    }
-    *buttons    = st.mouse.buttons.val & 0x1f;
-    *clicked    = st.mouse_pressed & 0x1f;
-    *wheel      = st.mouse_scroll - last_scroll;
-    last_scroll = st.mouse_scroll;
-    return true;
+    badge_hid_take_state(&st, false, false);
+    const int steps = st.mouse_scroll - last_scroll;
+    last_scroll     = st.mouse_scroll;
+    return steps;
+}
+
+void bl_buttons_forget(void)
+{
+    taskENTER_CRITICAL(&lock);
+    changes_forget(&pad_changes);
+    changes_forget(&mouse_changes);
+    taskEXIT_CRITICAL(&lock);
 }
 
 // The tasks
@@ -274,7 +422,7 @@ static void drain(void* arg)
     bsp_input_event_t ev;
     while (!stopping) {
         const bool got = xQueueReceive(bsp_queue, &ev, pdMS_TO_TICKS(10)) == pdTRUE;
-        sample_pad();
+        sample();
         if (!got) {
             continue;
         }
@@ -288,6 +436,8 @@ static void drain(void* arg)
             case INPUT_EVENT_TYPE_ACTION:
                 if (ev.args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON && ev.args_action.state) {
                     bl_tanmatsu_leave();
+                } else if (ev.args_action.type == BSP_INPUT_ACTION_TYPE_AUDIO_JACK) {
+                    bl_volume_jack();
                 }
                 break;
             default:
@@ -298,19 +448,23 @@ static void drain(void* arg)
     vTaskDelete(NULL);
 }
 
+static void start_usb(void)
+{
+    esp_log_level_set("BADGE_HID_HOST", ESP_LOG_WARN);  // it logs every report of a gamepad
+    const esp_err_t boost = bsp_power_set_usb_host_boost_enabled(true);
+    const esp_err_t res   = badge_hid_init(bsp_queue);
+    ESP_LOGI(TAG, "USB keyboard, mouse and gamepad: power %s, host %s", esp_err_to_name(boost), esp_err_to_name(res));
+}
+
 // The USB host waits for the game's first seconds: it takes internal RAM
 // and time that the start needs.
-static void start_usb(void* arg)
+static void start_usb_later(void* arg)
 {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(3000));
     if (!stopping) {
-        esp_log_level_set("BADGE_HID_HOST", ESP_LOG_WARN);  // it logs every report of a gamepad
-        const esp_err_t boost = bsp_power_set_usb_host_boost_enabled(true);
-        const esp_err_t res   = badge_hid_init(bsp_queue);
-        ESP_LOGI(TAG, "USB keyboard, mouse and gamepad: power %s, host %s", esp_err_to_name(boost), esp_err_to_name(res));
+        start_usb();
     }
-    usb_task = NULL;
     vTaskDelete(NULL);
 }
 
@@ -335,15 +489,23 @@ void bl_input_start(void)
         ESP_LOGW(TAG, "The keyboard's task was not found");
     }
     xQueueReset(bsp_queue);
+    first_look();
     xTaskCreatePinnedToCore(drain, "bl-input", 4096, NULL, 6, &drain_task, 1);
 }
 
 void bl_input_start_usb(void)
 {
-    static bool done;
-    if (!done && bsp_queue != NULL) {
-        done = true;
-        xTaskCreatePinnedToCore(start_usb, "bl-usb", 4096, NULL, 3, &usb_task, 1);
+    if (!usb_wanted && bsp_queue != NULL) {
+        usb_wanted = true;
+        xTaskCreatePinnedToCore(start_usb_later, "bl-usb", 4096, NULL, 3, NULL, 1);
+    }
+}
+
+void bl_input_start_usb_now(void)
+{
+    if (!usb_wanted && bsp_input_get_queue(&bsp_queue) == ESP_OK) {
+        usb_wanted = true;
+        start_usb();
     }
 }
 

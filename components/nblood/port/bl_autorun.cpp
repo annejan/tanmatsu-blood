@@ -5,13 +5,21 @@
 // /sd/blood/autorun.txt holds:
 //
 //   line 1   options for the engine, such as "-map E1M1", or "-" for none;
-//            "cryptic" as the first one plays the add-on Cryptic Passage
+//            "cryptic" as the first one plays the add-on Cryptic Passage,
+//            "pick" opens the page that asks which game, moves it to the
+//            add-on and starts that, all with a gamepad that is not there,
+//            "usb" starts the USB host, as in a normal game
 //   line 2   the seconds until the app leaves, counted from its start
 //   others   "<seconds> <what>", counted from the engine's first picture:
 //            a key's name     tap it (0.1 s)
 //            <key> down, up   hold it, let it go
+//            pad-<button>     tap a gamepad's button for 30 ms, "twice" for
+//                             two taps 30 ms apart, or down, up: a, b, x, y,
+//                             back, start, l1, r1, up, down, left, right
+//            line             log the chosen line of the open menu
 //            shot             write the engine's picture to shotNN.bmp
-//            volume <0-100>
+//            volume <0-100>   or +5, -5: as the volume keys, which the game keeps
+//            hang             stop the game's task, for the stall detector
 //
 // The file is renamed before the run, so a crash cannot start it again.
 // The console then says "AUTORUN done" when everything is on the card.
@@ -44,8 +52,9 @@ struct step_t
 {
     float   at;
     uint8_t code;  // 0: not a key
-    int8_t  action;  // 0 tap, 1 down, 2 up, 3 shot, 4 volume
+    int8_t  action;  // 0 tap, 1 down, 2 up, 3 shot, 4 volume, 5 line, 6 hang, 7 two taps, 8 volume key
     uint8_t value;
+    bool    pad;  // the code is a gamepad button's number
 };
 
 static struct
@@ -57,10 +66,12 @@ static struct
     {"right", 0xcd}, {"ctrl", 0x1d},  {"fire", 0x9d},  {"alt", 0x38},   {"shift", 0x2a}, {"f1", 0x3b},   {"f2", 0x3c},
     {"f3", 0x3d},    {"f4", 0x3e},    {"f5", 0x3f},    {"f6", 0x40},    {"f9", 0x43},    {"a", 0x1e},    {"c", 0x2e},
     {"d", 0x20},     {"s", 0x1f},     {"w", 0x11},     {"y", 0x15},     {"n", 0x31},     {"1", 0x02},    {"2", 0x03},
-    {"3", 0x04},     {"4", 0x05},
+    {"3", 0x04},     {"4", 0x05},     {"pause", 0x59},
 };
 
-#define MAX_STEPS 64
+static char const* const pad_names[] = {"a", "b", "x", "y", "back", "guide", "start", "l3", "r3", "l1", "r1", "up", "down", "left", "right"};
+
+#define MAX_STEPS 128
 #define MAX_ARGS  8
 
 static step_t              steps[MAX_STEPS];
@@ -70,7 +81,7 @@ static char                options[96];
 static char const*         arguments[MAX_ARGS + 1];
 static bool                active;
 static std::atomic<int64_t> first_picture{0};
-static std::atomic_bool    shot_wanted{false};
+static std::atomic_bool    shot_wanted{false}, hang_wanted{false};
 
 static void parse_step(char* line)
 {
@@ -78,25 +89,39 @@ static void parse_step(char* line)
     float at;
     if (step_count >= MAX_STEPS || sscanf(line, "%f %15s %15s", &at, what, how) < 2)
         return;
-    step_t step = {at, 0, 0, 0};
+    step_t step = {at, 0, 0, 0, false};
     if (strcasecmp(what, "shot") == 0)
         step.action = 3;
     else if (strcasecmp(what, "volume") == 0)
     {
-        step.action = 4;
+        step.action = how[0] == '+' || how[0] == '-' ? 8 : 4;
         step.value  = (uint8_t)atoi(how);
     }
+    else if (strcasecmp(what, "line") == 0)
+        step.action = 5;
+    else if (strcasecmp(what, "hang") == 0)
+        step.action = 6;
     else
     {
+        bool known = false;
         for (auto const& k : keys)
             if (strcasecmp(k.name, what) == 0)
+            {
                 step.code = k.code;
-        if (step.code == 0)
+                known     = true;
+            }
+        for (size_t i = 0; i < sizeof(pad_names) / sizeof(pad_names[0]); i++)
+            if (strncasecmp(what, "pad-", 4) == 0 && strcasecmp(pad_names[i], what + 4) == 0)
+            {
+                step.code = (uint8_t)i;
+                step.pad = known = true;
+            }
+        if (!known)
         {
             ESP_LOGW(TAG, "Unknown step: %s", what);
             return;
         }
-        step.action = strcasecmp(how, "down") == 0 ? 1 : strcasecmp(how, "up") == 0 ? 2 : 0;
+        step.action = strcasecmp(how, "down") == 0 ? 1 : strcasecmp(how, "up") == 0 ? 2 : strcasecmp(how, "twice") == 0 ? 7 : 0;
     }
     steps[step_count++] = step;
 }
@@ -116,6 +141,25 @@ static void clock_task(void*)
         vTaskDelay(portMAX_DELAY);
 }
 
+static void put(step_t const& s, bool down)
+{
+    static uint32_t held;
+    if (!s.pad)
+    {
+        bl_input_inject(s.code, down);
+        return;
+    }
+    held = down ? held | 1u << s.code : held & ~(1u << s.code);
+    bl_pad_inject(held);
+}
+
+static void tap(step_t const& s)
+{
+    put(s, true);
+    vTaskDelay(pdMS_TO_TICKS(s.pad || s.action == 7 ? 30 : 100));
+    put(s, false);
+}
+
 static void script_task(void*)
 {
     while (first_picture == 0)
@@ -126,18 +170,22 @@ static void script_task(void*)
         int64_t const wait = first_picture + (int64_t)(s.at * 1000000) - esp_timer_get_time();
         if (wait > 0)
             vTaskDelay(pdMS_TO_TICKS(wait / 1000));
-        ESP_LOGI(TAG, "AUTORUN %.1f s: code 0x%02x, action %d", (double)s.at, s.code, s.action);
+        ESP_LOGI(TAG, "AUTORUN %.1f s: %s 0x%02x, action %d", (double)s.at, s.pad ? "pad" : "code", s.code, s.action);
         switch (s.action)
         {
-            case 0:
-                bl_input_inject(s.code, true);
-                vTaskDelay(pdMS_TO_TICKS(100));
-                bl_input_inject(s.code, false);
-                break;
-            case 1: bl_input_inject(s.code, true); break;
-            case 2: bl_input_inject(s.code, false); break;
+            case 0: tap(s); break;
+            case 1: put(s, true); break;
+            case 2: put(s, false); break;
             case 3: shot_wanted = true; break;
             case 4: tpk_audio_set_volume(s.value); break;
+            case 8: bl_volume_step((int8_t)s.value); break;
+            case 5: ESP_LOGI(TAG, "AUTORUN menu line %d, in play %d", bl_game_menu_line(), bl_game_in_play()); break;
+            case 6: hang_wanted = true; break;
+            case 7:
+                tap(s);
+                vTaskDelay(pdMS_TO_TICKS(30));
+                tap(s);
+                break;
         }
     }
     vTaskDelete(nullptr);
@@ -154,7 +202,23 @@ static void script_task(void*)
         vTaskDelay(portMAX_DELAY);
 }
 
-static bool cryptic;
+static bool cryptic, pick, usb, pad;
+
+// The page before the game: down to the add-on, and A held into the start of
+// the game, where it must not count as a press.
+static void pick_task(void*)
+{
+    static struct
+    {
+        uint32_t ms, buttons;
+    } const presses[] = {{2000, 1u << BL_PAD_DOWN}, {40, 0}, {1000, 1u << BL_PAD_A}, {2000, 0}};
+    for (auto const& p : presses)
+    {
+        vTaskDelay(pdMS_TO_TICKS(p.ms));
+        bl_pad_inject(p.buttons);
+    }
+    vTaskDelete(nullptr);
+}
 
 extern "C" bool bl_autorun_read(void)
 {
@@ -181,6 +245,10 @@ extern "C" bool bl_autorun_read(void)
     {
         if (strcasecmp(word, "cryptic") == 0)
             cryptic = true;
+        else if (strcasecmp(word, "pick") == 0)
+            pick = true;
+        else if (strcasecmp(word, "usb") == 0)
+            usb = true;
         else if (strcmp(word, "-") != 0)
             arguments[count++] = word;
     }
@@ -188,12 +256,20 @@ extern "C" bool bl_autorun_read(void)
         give_up("no memory for its clock");
     active = true;
     xTaskCreatePinnedToCore(script_task, "bl-autorun", 4096, nullptr, 3, nullptr, 1);
+    for (int i = 0; i < step_count; i++)
+        pad |= steps[i].pad;
+    if (pad || pick)
+        bl_pad_inject(0);  // there from the start, with nothing down
+    if (pick)
+        xTaskCreatePinnedToCore(pick_task, "bl-autopick", 3072, nullptr, 3, nullptr, 1);
     return true;
 }
 
 extern "C" bool bl_autorun_active(void) { return active; }
 
 extern "C" bool bl_autorun_cryptic(void) { return cryptic; }
+extern "C" bool bl_autorun_pick(void) { return pick; }
+extern "C" bool bl_autorun_usb(void) { return usb; }
 
 extern "C" char const* const* bl_autorun_arguments(void) { return arguments; }
 
@@ -214,6 +290,12 @@ extern "C" void bl_autorun_picture(uint8_t const* pixels, int width, int height,
     {
         first_picture = esp_timer_get_time();
         ESP_LOGI(TAG, "AUTORUN first picture, %u ms after the boot", (unsigned)(first_picture / 1000));
+    }
+    if (hang_wanted)
+    {
+        ESP_LOGI(TAG, "AUTORUN hang");
+        for (;;)
+            vTaskDelay(pdMS_TO_TICKS(100));
     }
     if (!shot_wanted.exchange(false))
         return;

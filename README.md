@@ -11,10 +11,12 @@ Blood and the add-on Cryptic Passage run at 37 to 60 frames a second at
 of the first level; most of the rest is above 50. It has music (MIDI or the
 tracks of the CD), sound, the films, saved games and the demos.
 
-Tested on the badge: played by hand with a USB mouse and a keyboard, with sound
-and the films, and scripted runs of the four demos, of a new game in both
-games, and of saving and loading. Not tested: a gamepad, and most of the
-levels. Network play is not in this port.
+Version 0.1.0 was tested on the badge: played by hand with a USB mouse and a
+keyboard, with sound and the films, and scripted runs of the four demos, of a
+new game in both games, and of saving and loading. Version 0.1.1 is tested on a
+PC only, and not run on the badge yet. Not tested: a real gamepad, and most of
+the levels. Network play is not in this port. [CHANGELOG.md](CHANGELOG.md) has
+the changes.
 
 Install it from the app repository on the badge, or take the app from the
 [releases](https://github.com/annejan/tanmatsu-blood/releases).
@@ -44,6 +46,9 @@ tools/copy-data.sh --movies --music <the DOS files> <the card>/blood
 Saved games and settings go to the same folder. With the files of Cryptic
 Passage on the card, the app asks at the start which game to play.
 
+After a crash, or when the game stood still for a minute, the badge goes back to
+the launcher, and `/blood/crash.txt` has a report.
+
 ## Controls
 
 | Key | What it does |
@@ -63,11 +68,12 @@ Passage on the card, the app asks at the start which game to play.
 | Fn + Enter | Look straight ahead |
 | Fn + C | Always run |
 | Fn + F | Frame rate |
-| Volume keys | Speaker volume |
+| Volume keys | The volume. The game starts at the launcher's; when you change it here, the game keeps yours |
 | Power button | Leave the game |
 
 A USB mouse or keyboard on the USB-A port works too. A gamepad should work, but
-that is not tested.
+no real one was tried: Start opens the menu, and there the cross or the left
+stick choose, A is Enter and B goes back.
 
 ## Build
 
@@ -122,7 +128,7 @@ its serial port.
 | Tanmatsu port (`main/`, `components/nblood/`) | GPL-2.0-or-later; `port/bl_game.cpp` GPL-2.0-only |
 | DOSBox's OPL emulator (`components/dbopl`) | GPL-2.0-or-later, two headers LGPL-2.1-or-later |
 | stb_vorbis (`components/nblood/stb`) | MIT or public domain |
-| tanmatsu-port-kit (`port-kit`, `components/tpk_profiler`) | MIT and BSD-2-Clause, one file Unlicense or CC0-1.0 |
+| tanmatsu-port-kit (`port-kit`) | MIT and BSD-2-Clause, one file Unlicense or CC0-1.0 |
 | Build files from tanmatsu-template | CC0-1.0 |
 
 [LICENSE](LICENSE) names the authors and the libraries in the app, and

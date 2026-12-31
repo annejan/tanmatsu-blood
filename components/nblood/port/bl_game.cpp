@@ -14,6 +14,10 @@
 
 extern "C" bool bl_game_in_play(void) { return gInputMode == INPUT_MODE_0 && !(osd->flags & OSD_CAPTURE); }
 
+extern "C" bool bl_game_in_menu(void) { return gGameMenuMgr.m_bActive && gGameMenuMgr.pActiveMenu != nullptr; }
+
+extern "C" int bl_game_menu_line(void) { return bl_game_in_menu() ? gGameMenuMgr.pActiveMenu->m_nFocus : -1; }
+
 // As Quit() in menu.cpp: the engine's quitevent only opens the menu.
 extern "C" void bl_game_quit(void)
 {

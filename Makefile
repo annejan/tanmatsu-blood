@@ -13,7 +13,7 @@ DEVICE ?= tanmatsu
 # Application metadata
 APP_SLUG ?= com.annejan.blood
 APP_TITLE ?= Blood
-APP_REVISION ?= 1
+APP_REVISION ?= 2
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters

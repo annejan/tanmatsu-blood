@@ -173,6 +173,8 @@ static vec2_t   frame_size;
 
 extern "C" void bl_video_reserve(void)
 {
+    if (small_frame != nullptr)
+        return;
     small_frame = (uint8_t*)heap_caps_aligned_calloc(128, 1, SMALL_FRAME_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     if (small_frame == nullptr)
     {
@@ -556,6 +558,16 @@ extern "C" void bl_video_stop(void)
 
 static bool pad_present;
 
+extern "C" void bl_layer_gamepad(void)
+{
+    if (pad_present)
+        return;
+    pad_present = true;
+    ESP_LOGI(TAG, "A gamepad");
+    if (g_controllerHotplugCallback)
+        g_controllerHotplugCallback();
+}
+
 // Called at the start, and again when the first gamepad shows up.
 void joyScanDevices()
 {
@@ -630,7 +642,7 @@ int32_t initinput(void (*hotplugCallback)(void) /*= nullptr*/)
     bl_input_start();
 #ifndef BLOOD_RELEASE
     // The USB host takes the USB console away: a test run reads it.
-    if (!bl_autorun_active())
+    if (!bl_autorun_active() || bl_autorun_usb())
 #endif
         bl_input_start_usb();
     return 0;
@@ -805,88 +817,22 @@ static void handle_event(bl_event_t const& ev)
     key(code, ev.down, false);
 }
 
-// The mouse. Bits are set and cleared once for each press and release, never
-// from the level: the menus clear a bit to say that they used the press.
-
-static int const mouse_bit[5] = {0, 1, 2, 3, 6};  // left, right, middle, the two at the side
-
-static void mouse_button(int b, bool down)
-{
-    int const bit = 1 << mouse_bit[b];
-    if (down)
-        g_mouseBits |= bit;
-    else
-        g_mouseBits &= ~bit;
-    if (b == 0)
-        handleevents_updatemousestate(down);
-    if (g_mouseCallback)
-        g_mouseCallback(b < 3 ? b + 1 : b + 4, down);
-}
-
-static void mouse_buttons(void)
-{
-    static uint8_t before;
-    uint8_t        now, clicked;
-    int            wheel;
-    if (!bl_mouse_buttons(&now, &clicked, &wheel))
-        return;
-    // A click shorter than a frame: down now, up at the next call.
-    uint8_t const state = now | (clicked & ~before);
-    for (int b = 0; b < 5; b++)
-        if ((state ^ before) >> b & 1)
-            mouse_button(b, state >> b & 1);
-    before = state;
-    if (wheel != 0)
-    {
-        g_mouseBits |= wheel > 0 ? 16 : 32;
-        if (g_mouseCallback)
-            g_mouseCallback(wheel > 0 ? 5 : 6, 1);
-    }
-}
-
-static void pad_buttons(void)
-{
-    static uint32_t before;
-    static bool     stick[4];
-    bl_pad_t        pad;
-    if (!bl_pad_poll(&pad))
-        return;
-    if (!pad_present)
-    {
-        pad_present = true;
-        ESP_LOGI(TAG, "A gamepad");
-        if (g_controllerHotplugCallback)
-            g_controllerHotplugCallback();
-    }
-    if (joystick.pAxis == nullptr)
-        return;
-    memcpy(joystick.pAxis, pad.axis, sizeof(pad.axis));
-
-    // In the menus the left stick is the direction pad: on past half way.
-    bool const    menu   = !bl_game_in_play();
-    int32_t const way[4] = {-pad.axis[1], pad.axis[1], -pad.axis[0], pad.axis[0]};  // up, down, left, right
-    for (int i = 0; i < 4; i++)
-    {
-        stick[i] = menu && way[i] > (stick[i] ? 10000 : 16000);
-        if (stick[i])
-            pad.buttons |= 1u << (CONTROLLER_BUTTON_DPAD_UP + i);
-    }
-    uint32_t const state = pad.buttons | (pad.pressed & ~before);
-    joystick.bits |= state & ~before;
-    joystick.bits &= ~(before & ~state);
-    before = state;
-}
-
 // The game pumps events twice in a frame, and reads the keys before the
 // first of them (CONTROL_GetInput() in mact/src/control.cpp sets
 // inputchecked). A key that went down in one and up in the other would never
 // be seen, so presses and releases are handed out only after a read, and one
 // change for each key at a time. Loops that never read (films, credits,
 // loading) get them too, with 60 ms between two changes of one key.
+//
+// A menu takes one key when it looks and forgets the others: there the next
+// press waits until the menu has looked again.
+static bl_event_t waiting;
+static bool       has_waiting;
+
 static void hand_out_events(bool after_read)
 {
-    static bl_event_t waiting;
-    static bool       has_waiting;
+    static uint32_t   key_look;
+    static int64_t    key_at;
     static int64_t    changed_at[NUMKEYS];
     static uint32_t   changed_in[NUMKEYS], pump;
     int64_t const     now = esp_timer_get_time();
@@ -905,6 +851,13 @@ static void hand_out_events(bool after_read)
         uint8_t const code = waiting.code;
         if (changed_in[code] == pump || (!after_read && now - changed_at[code] < 60000))
             break;
+        if (waiting.down && bl_game_in_menu())
+        {
+            if (key_look == bl_menu_looks && now - key_at < BL_UNSEEN_MENU_US)
+                break;
+            key_look = bl_menu_looks;
+            key_at   = now;
+        }
         changed_in[code] = pump;
         changed_at[code] = now;
         has_waiting      = false;
@@ -915,8 +868,21 @@ static void hand_out_events(bool after_read)
         repeat_at = now + 100000;
         key(repeat_code, true, true);
     }
-    mouse_buttons();
-    pad_buttons();
+    bl_presses_pump(after_read, last_present);
+}
+
+// A film or a page that waits for a press begins: what was pressed before it
+// is not for it. (../patches.cmake: credits.cpp)
+extern "C" void bl_forget_presses(void)
+{
+    if (has_waiting && waiting.down)
+        has_waiting = false;
+    // A release still counts, or the key would stay down.
+    bl_event_t ev;
+    while (bl_input_poll(&ev))
+        if (!ev.down)
+            handle_event(ev);
+    bl_presses_forget();
 }
 
 int32_t handleevents(void)

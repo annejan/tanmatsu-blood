@@ -66,8 +66,10 @@ set(port_srcs
     port/bl_log.cpp
     port/bl_memory.cpp
     port/bl_music.c
+    port/bl_presses.cpp
     port/bl_stubs.cpp
     port/bl_tanmatsu.cpp
+    port/bl_volume.c
 )
 
 set(copied_dirs blood/src build/src build/include audiolib/src audiolib/include mact/src mact/include
@@ -153,7 +155,7 @@ if(CMAKE_BUILD_EARLY_EXPANSION)
 endif()
 
 set(PORT ${CMAKE_CURRENT_LIST_DIR}/port)
-set(engine_cpp_port port/bl_audio.cpp port/bl_game.cpp port/bl_layer.cpp port/bl_log.cpp port/bl_stubs.cpp port/bl_tanmatsu.cpp)
+set(engine_cpp_port port/bl_audio.cpp port/bl_game.cpp port/bl_layer.cpp port/bl_log.cpp port/bl_presses.cpp port/bl_stubs.cpp port/bl_tanmatsu.cpp)
 
 set_property(SOURCE port/bl_audio.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${NB}/audiolib/src)
 

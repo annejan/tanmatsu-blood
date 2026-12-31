@@ -161,6 +161,8 @@ extern "C" void bl_tanmatsu_start(bl_fatal_fn fatal, char const* ini)
     tpk_profiler_code_range(bl_hot_area, _bl_hot_end);
     tpk_profiler_start(game_task, 0);
 #endif
+    // The functions that run from PSRAM: a stall record names them too.
+    tpk_crashlog_code_range(bl_hot_area, _bl_hot_end);
     tpk_crashlog_watch();
 }
 
@@ -218,6 +220,7 @@ extern "C" void bl_tanmatsu_quit(void)
     bl_audio_stop();
     bl_video_stop();
     bl_input_stop();
+    bl_volume_save();
     tpk_sdlog_flush();
     tpk_sdlog_stop();
 #ifndef BLOOD_RELEASE

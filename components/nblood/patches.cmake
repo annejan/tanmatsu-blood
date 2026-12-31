@@ -428,3 +428,53 @@ void sndStartWavID("
 
 void sndStartSample(const char *pzSound,"
 )
+
+# Who looks at the presses: port/bl_layer.cpp hands them out one by one.
+nb_patch(blood/src/gamemenu.cpp
+"void CGameMenuMgr::Process(void)
+{
+    if (!pActiveMenu)
+        return@SEMI@"
+"extern \"C\" uint32_t bl_menu_looks@SEMI@
+
+void CGameMenuMgr::Process(void)
+{
+    if (!pActiveMenu)
+        return@SEMI@
+
+    bl_menu_looks++@SEMI@"
+)
+nb_patch(mact/src/joystick.cpp
+"int32_t JOYSTICK_GetControllerButtons(void)
+{"
+"extern \"C\" uint32_t bl_pad_looks@SEMI@
+
+int32_t JOYSTICK_GetControllerButtons(void)
+{
+    bl_pad_looks++@SEMI@"
+"void JOYSTICK_ClearAllButtons(void)
+{"
+"void JOYSTICK_ClearAllButtons(void)
+{
+    bl_pad_looks++@SEMI@"
+)
+# A film or a page that waits for a press takes only presses made at it.
+nb_patch(blood/src/credits.cpp
+"inline char keyJoyGetScan(void)
+{"
+"extern \"C\" void bl_forget_presses(void)@SEMI@
+
+inline char keyJoyGetScan(void)
+{"
+"    totalclock = 0@SEMI@
+    ctrlClearAllInput()@SEMI@"
+"    totalclock = 0@SEMI@
+    bl_forget_presses()@SEMI@
+    ctrlClearAllInput()@SEMI@"
+"    ClockTicks nStartTime = totalclock@SEMI@
+"
+"    ClockTicks nStartTime = totalclock@SEMI@
+
+    bl_forget_presses()@SEMI@
+"
+)

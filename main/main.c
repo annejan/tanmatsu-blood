@@ -130,7 +130,57 @@ static void fatal_message(const char* message) {
     bsp_device_restart_to_launcher();
 }
 
-// Asks which game to play. NULL: back to the launcher.
+// What a press on the page below asks for.
+typedef enum { PICK_NOTHING, PICK_UP, PICK_DOWN, PICK_PLAY, PICK_LEAVE } pick_t;
+
+static pick_t pick_from_key(const bsp_input_event_t* event) {
+    if (event->type == INPUT_EVENT_TYPE_SCANCODE) {
+        switch (event->args_scancode.scancode) {  // a release has another code
+            case BSP_INPUT_SCANCODE_ENTER:
+            case BSP_INPUT_SCANCODE_SPACE:
+                return PICK_PLAY;
+            case BSP_INPUT_SCANCODE_ESC:
+                return PICK_LEAVE;
+            case BSP_INPUT_SCANCODE_ESCAPED_GREY_UP:
+                return PICK_UP;
+            case BSP_INPUT_SCANCODE_ESCAPED_GREY_DOWN:
+                return PICK_DOWN;
+            default:
+                return PICK_NOTHING;
+        }
+    }
+    if (event->type == INPUT_EVENT_TYPE_NAVIGATION && event->args_navigation.state) {
+        if (event->args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP) {
+            bl_volume_step(5);
+        } else if (event->args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN) {
+            bl_volume_step(-5);
+        }
+    }
+    if (event->type == INPUT_EVENT_TYPE_ACTION) {
+        if (event->args_action.type == BSP_INPUT_ACTION_TYPE_AUDIO_JACK) {
+            bl_volume_jack();
+        } else if (event->args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON && event->args_action.state) {
+            return PICK_LEAVE;
+        }
+    }
+    return PICK_NOTHING;
+}
+
+static pick_t pick_from_pad(uint32_t pressed) {
+    if (pressed & (1u << BL_PAD_UP | 1u << BL_PAD_STICK_UP)) {
+        return PICK_UP;
+    }
+    if (pressed & (1u << BL_PAD_DOWN | 1u << (BL_PAD_STICK_UP + 1))) {
+        return PICK_DOWN;
+    }
+    if (pressed & (1u << BL_PAD_A | 1u << BL_PAD_START)) {
+        return PICK_PLAY;
+    }
+    return pressed & (1u << BL_PAD_B) ? PICK_LEAVE : PICK_NOTHING;
+}
+
+// Asks which game to play, with the badge's keys or a gamepad. NULL: back to
+// the launcher.
 static const char* pick_game(void) {
     static const struct {
         const char* title;
@@ -142,6 +192,10 @@ static const char* pick_game(void) {
     if (bsp_input_get_queue(&queue) != ESP_OK) {
         return games[0].ini;
     }
+    // The picture's internal RAM first: the USB host takes some as well.
+    bl_video_reserve();
+    bl_input_start_usb_now();
+    uint32_t pad_down = bl_pad_look();
     for (;;) {
         pax_buf_t fb    = {0};
         size_t    h_res = 0, v_res = 0;
@@ -153,23 +207,31 @@ static const char* pick_game(void) {
                 }
                 pax_draw_text(&fb, 0xFFFFFFFF, pax_font_sky_mono, 24, 56, y, games[i].title);
             }
-            screen_end(&fb, h_res, v_res, "Up, Down: choose   Enter: play   Esc: launcher");
+            screen_end(&fb, h_res, v_res, "Up, Down: choose   Enter or A: play   Esc or B: launcher");
         }
-        bsp_input_event_t event;
-        while (xQueueReceive(queue, &event, portMAX_DELAY) == pdTRUE) {
-            if (event.type != INPUT_EVENT_TYPE_SCANCODE) {
-                continue;  // a release has another code, so only a press matches below
+        for (bool drawn = true; drawn;) {
+            bsp_input_event_t event;
+            pick_t            pick = PICK_NOTHING;
+            if (xQueueReceive(queue, &event, pdMS_TO_TICKS(20)) == pdTRUE) {
+                pick = pick_from_key(&event);
             }
-            const uint32_t code = event.args_scancode.scancode;
-            if (code == BSP_INPUT_SCANCODE_ENTER || code == BSP_INPUT_SCANCODE_SPACE) {
-                return games[row].ini;
+            if (pick == PICK_NOTHING) {
+                const uint32_t down = bl_pad_look();
+                pick                = pick_from_pad(down & ~pad_down);
+                pad_down            = down;
             }
-            if (code == BSP_INPUT_SCANCODE_ESC) {
-                return NULL;
-            }
-            if (code == BSP_INPUT_SCANCODE_ESCAPED_GREY_UP || code == BSP_INPUT_SCANCODE_ESCAPED_GREY_DOWN) {
-                row = (row + (code == BSP_INPUT_SCANCODE_ESCAPED_GREY_UP ? count - 1 : 1)) % count;
-                break;
+            switch (pick) {
+                case PICK_NOTHING:
+                    break;
+                case PICK_PLAY:
+                    ESP_LOGI(TAG, "Playing %s", games[row].title);
+                    return games[row].ini;
+                case PICK_LEAVE:
+                    return NULL;
+                default:
+                    row   = (row + (pick == PICK_UP ? count - 1 : 1)) % count;
+                    drawn = false;
+                    break;
             }
         }
     }
@@ -240,9 +302,9 @@ void app_main(void) {
     esp_app_get_elf_sha256(elf, sizeof(elf));
     ESP_LOGI(TAG, "Blood for Tanmatsu %s, ELF %s", app->version, elf);
 
-    // A crash early in start-up must not take its own report with it.
-    tpk_crashlog_report();
-    tpk_crashlog_report_stall();
+    // A crash early in start-up must not take its own report with it. A
+    // release has no log: its report is this file.
+    tpk_crashlog_report_file(BL_GAME_DIR "/crash.txt");
     tpk_sdlog_flush();
     if (crashed) {
         // This run only reports the crash of the previous one.
@@ -254,8 +316,6 @@ void app_main(void) {
 #ifndef BLOOD_RELEASE
     // Before anything that waits for a key.
     const bool alone = bl_autorun_read();
-#else
-    const bool alone = false;
 #endif
 
     // FAT does not tell upper case from lower case: one name finds both.
@@ -276,6 +336,8 @@ void app_main(void) {
         }
     }
 
+    bl_volume_start();
+
     // The add-on Cryptic Passage: its own episode file and maps.
     const char* ini = "BLOOD.INI";
 #ifndef BLOOD_RELEASE
@@ -283,9 +345,16 @@ void app_main(void) {
         ini = "CRYPTIC.INI";
     }
 #endif
-    if (!alone && exists(BL_GAME_DIR "/CRYPTIC.INI") && exists(BL_GAME_DIR "/CP01.MAP")) {
+#ifndef BLOOD_RELEASE
+    const bool ask = !alone || bl_autorun_pick();
+#else
+    const bool ask = true;
+#endif
+    if (ask && exists(BL_GAME_DIR "/CRYPTIC.INI") && exists(BL_GAME_DIR "/CP01.MAP")) {
         ini = pick_game();
         if (ini == NULL) {
+            bl_input_stop();
+            bl_volume_save();
             tpk_sdlog_stop();
             bsp_device_restart_to_launcher();
             return;

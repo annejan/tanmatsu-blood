@@ -34,6 +34,8 @@ void* bl_fast_realloc(void*p,size_t n){ return realloc(p,n); }
 void bl_gettime(struct timespec*t){ clock_gettime(CLOCK_MONOTONIC,t); }
 void* bl_resource_alloc(int n,bool last){ static unsigned c; if(!last && getenv("PURGE") && (++c%2)) return 0; return malloc(n); }
 const char* bl_art_name(int,const char*n){ return n; }
+uint32_t bl_menu_looks, bl_pad_looks;
+void bl_forget_presses(void) {}
 }
 ''')
 for f in ('smmalloc_generic','smmalloc_tls'): open(f'{new}/build/src/{f}.cpp','w').write('')
