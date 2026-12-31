@@ -14,7 +14,7 @@ tracks of the CD), sound, the films, saved games and the demos.
 Version 0.1.0 was tested on the badge: played by hand with a USB mouse and a
 keyboard, with sound and the films, and scripted runs of the four demos, of a
 new game in both games, and of saving and loading. Version 0.1.1 is tested on a
-PC only, and not run on the badge yet. Not tested: a real gamepad, and most of
+PC and by script on the badge, and not played by hand. Not tested: a real gamepad, and most of
 the levels. Network play is not in this port. [CHANGELOG.md](CHANGELOG.md) has
 the changes.
 

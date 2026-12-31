@@ -57,7 +57,8 @@ Benchmark: demos BLOOD000 to BLOOD003 (E1M1, E3M2, E6M1, E2M1) replay the same o
 12. Same build at 320x200, demo 1: 43 to 60 fps.
 13. The release build of 0.1.0's code from GitHub Actions (run 51632894673, commit of `main` before the tag; 1,554,336 bytes, 24 pages): starts, and draws 308 pictures in 5.2 s in the first demo (`numframes`, read over JTAG). Installed in AppFS and as the card copy, for the human's test. The panic path of the release build was not tried.
 
-14. 2026-12-31, version 0.1.1 (port kit 0.4.0), on a PC only, not on the badge yet. The release build of commit 0828850 is 1,562,080 bytes, 24 pages: 7,744 bytes more than 0.1.0; the repair of the keys after a load came after it. It uses 784 bytes more of internal RAM at the start (`_heap_start_high`), before the few bytes more for each task of `CONFIG_FREERTOS_USE_TRACE_FACILITY`. 190,848 bytes to spare for the DMA pool of 64 KB. `tools/host/input/run.sh`: 35 of 35 presses, 7 of 7 key sequences and 8 of 8 volumes right. `tools/host/music/run.sh`: no gap, no leak, no race, the largest difference with ffmpeg is 2. `tools/host/demotest.sh`: 292 of 12,000 pictures differ from upstream, as with 0.1.0.
+14. 2026-12-31, version 0.1.1 (port kit 0.4.0) on a PC. The release build of commit 0828850 is 1,562,080 bytes, 24 pages: 7,744 bytes more than 0.1.0; the repair of the keys after a load came after it. It uses 784 bytes more of internal RAM at the start (`_heap_start_high`), before the few bytes more for each task of `CONFIG_FREERTOS_USE_TRACE_FACILITY`. 190,848 bytes to spare for the DMA pool of 64 KB. `tools/host/input/run.sh`: 35 of 35 presses, 7 of 7 key sequences and 8 of 8 volumes right. `tools/host/music/run.sh`: no gap, no leak, no race, the largest difference with ffmpeg is 2. `tools/host/demotest.sh`: 292 of 12,000 pictures differ from upstream, as with 0.1.0.
+15. 2026-12-31, version 0.1.1, test build of c5906ab, four scripts on the badge, no crash. "Volume 70, as in the launcher"; two quick taps of a simulated gamepad and of a key are two steps in the menu (in the main menu that is row 1 to row 4, because Multiplayer is switched off and skipped); new game, save, load, Quit by the menu; a save made by 0.1.0 loads; 70 s of pause and 70 s of open menu without a restart; Cryptic Passage chosen and begun by the simulated gamepad, menu on row 1 after it; a volume changed by the port is kept in `volume.txt`; a standstill made on purpose ends after 60 s in the launcher with a report in `crash.txt`. Internal RAM free in play: 111,067 bytes at least without USB, 104,571 with it. A tap up on the first save slot does not go to slot 10: the picture beside the list takes the focus and gives it to slot 1. That is NBlood's own way, so a script that wants slot 10 must go down nine times.
 
 The game's own mix on a PC (upstream NBlood, the demos, 200 s, MIDI music, volumes of a first start): -11.2 LUFS, -13.5 dBFS on average, half of the seconds above -16.0 dBFS, and peaks at full scale. That is loud. At the launcher's 70 the badge plays it 26.8 dB softer than 0.1.0 did at 100 (0.8925 dB for each percent).
 
@@ -78,7 +79,7 @@ After the review's fixes, also on a PC (2026-12-24): the same pictures in the de
 
 ## Version 0.1.1
 
-Prepared on 2026-12-31: port kit 0.4.0, the launcher's volume, short presses, the stall detector in the release build. CHANGELOG.md has the list. Not released and not run on the badge yet.
+Prepared on 2026-12-31: port kit 0.4.0, the launcher's volume, short presses, the stall detector in the release build. CHANGELOG.md has the list. It ran on the badge by script (run 15 above).
 
 ## Lessons for the skill
 

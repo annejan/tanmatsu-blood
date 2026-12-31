@@ -22,7 +22,7 @@
 
 Saved games and settings of 0.1.0 work as they are.
 
-Tested on a PC. Not run on the badge yet. Not tested: a real gamepad.
+Tested on a PC, and by script on the badge. Not played by hand. Not tested: a real gamepad.
 
 ## 0.1.0
 
