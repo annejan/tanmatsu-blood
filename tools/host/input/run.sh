@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Short presses of a gamepad, clicks of a mouse and the volume at the start, on
-# a PC through the badge's own code. Needs managed_components (a badge build
-# fetches them), for the headers.
+# Short presses of a gamepad and of keys, clicks of a mouse and the volume at the
+# start, on a PC through the badge's own code. Needs managed_components (a
+# badge build fetches them), for the headers.
 #   tools/host/input/run.sh
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +22,9 @@ gcc -std=gnu2x "${check[@]}" -I "$kit/test/stubs" -I "$managed/badgeteam__hid-ho
 g++ -std=gnu++14 "${check[@]}" -I "$here/engine" -I "$port" -c -o "$out/game.o" "$here/game.cpp"
 g++ -fsanitize=address,undefined -Wl,--gc-sections -o "$out/presses" "$out/badge.o" "$out/game.o"
 "$out/presses"
+sed -n '/^static bl_event_t waiting;/,/^int32_t handleevents(void)/p' "$port/bl_layer.cpp" | sed '$d' > "$out/keys.inc"
+g++ -std=gnu++14 "${check[@]}" -I "$port" -I "$out" -o "$out/keys" "$here/keys.cpp"
+"$out/keys"
 gcc -std=gnu17 "${check[@]}" -I "$kit/test/stubs" -I "$kit/components/tpk_audio/include" -I "$port" \
     -DVOLUME_FILE="\"$out/volume.txt\"" -o "$out/volume" "$here/volume.c"
 "$out/volume"

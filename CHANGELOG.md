@@ -7,8 +7,10 @@
   game keeps yours for the next time, in `/blood/volume.txt` on the card. Delete
   that file to go back to the launcher's.
 - In the menus a short press of a key or of a gamepad's button, or a click of
-  the mouse, is no longer lost while the game draws or loads, and two quick
+  the mouse, is no longer lost while the game draws a picture, and two quick
   presses count as two.
+- A key that you tap once more while the game saves or loads no longer acts in
+  the game after it: an Enter too many could use an item.
 - A film or a page that waits for a key no longer ends by a press that you made
   before it began.
 - With Cryptic Passage on the card, the page that asks which game to play works

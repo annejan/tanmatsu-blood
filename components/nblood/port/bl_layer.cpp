@@ -829,8 +829,40 @@ static void handle_event(bl_event_t const& ev)
 static bl_event_t waiting;
 static bool       has_waiting;
 
+// The play begins, after a menu or a level load: a key that was tapped before
+// is not for it. One that is still down is, such as a step forward.
+static void forget_taps(void)
+{
+    bl_event_t held_down[16], ev;
+    int        count = 0;
+    bool       more  = has_waiting;
+    has_waiting      = false;
+    for (ev = waiting; more || bl_input_poll(&ev); more = false)
+    {
+        if (ev.down)
+        {
+            if (count < 16)
+                held_down[count++] = ev;
+            continue;
+        }
+        int i = 0;
+        while (i < count && (held_down[i].code != ev.code || held_down[i].bar != ev.bar))
+            i++;
+        if (i == count)
+        {
+            handle_event(ev);  // it went down before all these
+            continue;
+        }
+        for (count--; i < count; i++)
+            held_down[i] = held_down[i + 1];
+    }
+    for (int i = 0; i < count; i++)
+        handle_event(held_down[i]);
+}
+
 static void hand_out_events(bool after_read)
 {
+    static bool       left_play;
     static uint32_t   key_look;
     static int64_t    key_at;
     static int64_t    changed_at[NUMKEYS];
@@ -843,7 +875,13 @@ static void hand_out_events(bool after_read)
         ESP_LOGW(TAG, "Key events were lost");
         release_all();
     }
-    for (int n = 0; n < 16; n++)  // the engine's key buffer has room for 32
+    bool const begins = left_play && after_read && bl_game_in_play();
+    left_play         = !bl_game_in_play() || (left_play && !begins);
+    if (begins)
+        forget_taps();
+    // The engine's key buffer has room for 32. A key that forget_taps() put
+    // down must be seen before its release.
+    for (int n = 0; n < 16 && !begins; n++)
     {
         if (!has_waiting && !bl_input_poll(&waiting))
             break;
